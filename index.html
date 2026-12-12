@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sehenswürdigkeiten-Kamera</title>
+<style>
+:root{--ink:#10151c;--text:#f3f5f7;--muted:#a9b4c0;--accent:#f2d54b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#overlay{position:fixed;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag b{display:block;font-size:15px;line-height:1.25}
+.tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag .year{font-size:13px;font-weight:600;color:var(--accent)}
+#status{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 78px 10px 14px;background:linear-gradient(rgba(16,21,28,.85),rgba(16,21,28,0));font-size:13px;color:var(--muted);pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:var(--ink)}
+#start h1{margin:0;font-size:28px;line-height:1.15}
+#start p{margin:0;color:var(--muted);max-width:34ch}
+button.primary{align-self:flex-start;background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:13px 22px;font:600 16px system-ui,sans-serif;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#sheet{z-index:10;position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:var(--ink);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#sheet h2{margin:0 36px 2px 0;font-size:20px;line-height:1.2}
+#sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
+#sheet p{margin:8px 0;max-width:60ch}
+#sheet .note{font-size:13px;color:var(--muted)}
+#sheet .note a{padding:0;color:var(--muted)}
+#sheet img{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:10px;margin:8px 0 4px;background:#1c232d}
+#sheet a{color:var(--accent);display:inline-block;padding:6px 0}
+#close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);font-size:20px;cursor:pointer}
+#manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
+#manual input{width:100%}
+#ctl{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:space-between;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#ctl button,#ctl select,#settings select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);padding:0;cursor:pointer}
+#gear svg{position:absolute;top:0;left:0;right:0;bottom:0;margin:auto;width:30px;height:30px}
+#settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted);max-height:calc(100vh - 140px);overflow:auto}
+#settings small{font-size:12px;color:var(--muted)}
+#cats{border:0;padding:0;margin:6px 0 0;display:grid;gap:2px}
+#cats legend{color:var(--muted);font-size:14px;padding:0;margin-bottom:4px}
+#cats label{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;min-height:34px}
+#cats input{width:22px;height:22px;accent-color:var(--accent)}
+#cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.7);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+#cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--accent)}
+.tag .more,.tag .hint{display:none}
+.tag.aim{border-color:var(--accent);border-width:2px}
+.tag.aim .more{display:block;white-space:normal;color:var(--text);margin-top:5px;line-height:1.35}
+.tag.aim .hint{display:block;color:var(--accent);margin-top:5px;font-weight:600}
+#links a{display:block}
+#list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
+.row b{display:block;font-size:15px;line-height:1.25}
+.row small{display:block;font-size:13px;color:var(--muted)}
+.arrow{flex:none;width:30px;text-align:center;font-size:24px;line-height:1;color:var(--accent)}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<div id="overlay"></div>
+<div id="status"></div>
+<button id="gear" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="38" height="38" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M -2.57 -8.42 L -2.00 -11.33 L 2.00 -11.33 L 2.57 -8.42 A 8.8 8.8 0 0 1 4.13 -7.77 L 6.60 -9.42 L 9.42 -6.60 L 7.77 -4.13 A 8.8 8.8 0 0 1 8.42 -2.57 L 11.33 -2.00 L 11.33 2.00 L 8.42 2.57 A 8.8 8.8 0 0 1 7.77 4.13 L 9.42 6.60 L 6.60 9.42 L 4.13 7.77 A 8.8 8.8 0 0 1 2.57 8.42 L 2.00 11.33 L -2.00 11.33 L -2.57 8.42 A 8.8 8.8 0 0 1 -4.13 7.77 L -6.60 9.42 L -9.42 6.60 L -7.77 4.13 A 8.8 8.8 0 0 1 -8.42 2.57 L -11.33 2.00 L -11.33 -2.00 L -8.42 -2.57 A 8.8 8.8 0 0 1 -7.77 -4.13 L -9.42 -6.60 L -6.60 -9.42 L -4.13 -7.77 A 8.8 8.8 0 0 1 -2.57 -8.42 Z M 3.8 0 A 3.8 3.8 0 1 0 -3.8 0 A 3.8 3.8 0 1 0 3.8 0 Z"/></svg></button>
+<div id="settings" hidden>
+  <label for="langSel" id="lblLang"></label>
+  <select id="langSel">
+    <option value="auto"></option>
+    <option value="de">Deutsch</option>
+    <option value="en">English</option>
+    <option value="it">Italiano</option>
+  </select>
+  <fieldset id="cats"></fieldset>
+  <small id="ver">Version 8</small>
+</div>
+
+<div id="start">
+  <h1 id="hTitle"></h1>
+  <p id="hIntro"></p>
+  <button class="primary" id="go"></button>
+</div>
+
+<div id="cross" hidden></div>
+<div id="list" hidden></div>
+<div id="ctl" hidden>
+  <button id="modeBtn"></button>
+  <select id="rad">
+    <option value="300">300 m</option><option value="500">500 m</option>
+    <option value="1000" selected>1 km</option><option value="2000">2 km</option>
+  </select>
+</div>
+
+<div id="manual" hidden>
+  <span id="manualTxt"></span>
+  <input id="slider" type="range" min="0" max="359" value="0">
+</div>
+
+<div id="sheet" hidden>
+  <button id="close">×</button>
+  <h2 id="sTitle"></h2>
+  <div class="meta" id="sMeta"></div>
+  <img id="sImg" alt="" hidden>
+  <p class="note" id="sImgCap" hidden><a id="sImgSrc" target="_blank" rel="noopener"></a></p>
+  <p id="sText"></p>
+  <p class="note" id="sNote" hidden></p>
+  <div id="links"><a id="sApple" target="_blank" rel="noopener"></a><a id="sGoogle" target="_blank" rel="noopener"></a><a id="sLink" target="_blank" rel="noopener"></a><a id="sOsm" target="_blank" rel="noopener"></a></div>
+</div>
+
+<script>
+const STR = {
+ de:{title:'Sehenswürdigkeiten live in der Kamera',intro:'Halte das Handy hoch (Hochformat). Die App zeigt Sehenswürdigkeiten in der Nähe mit Kurzinfo und Baujahr über dem Kamerabild. Tippe auf eine Info, um mehr zu lesen.',go:'Kamera starten',
+  modeList:'Liste aller Orte',modeCam:'Zurück zur Kamera',settings:'Einstellungen',language:'Sprache',auto:'Automatisch (Handy)',close:'Schließen',radius:'Radius',
+  manual:'Kein Kompass erkannt. Blickrichtung manuell einstellen:',
+  noCam:'Kamera nicht verfügbar. Die Seite muss über https geöffnet werden und die Kamera erlaubt sein.',noGeo:'Standort wird nicht unterstützt.',geoWait:'Standort wird gesucht …',
+  geo1:'Standort blockiert (Code 1). Safari: Aa, Einstellungen für Website, Standort auf Erlauben. Außerdem Einstellungen, Datenschutz, Ortungsdienste, Safari-Websites.',
+  geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
+  geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
+  found:'{n} Sehenswürdigkeiten im Umkreis von {r}.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
+  routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
+ en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
+  modeList:'List all places',modeCam:'Back to camera',settings:'Settings',language:'Language',auto:'Automatic (phone)',close:'Close',radius:'Radius',
+  manual:'No compass detected. Set your viewing direction manually:',
+  noCam:'Camera not available. The page must be opened over https and camera access must be allowed.',noGeo:'Location is not supported.',geoWait:'Finding your location …',
+  geo1:'Location blocked (code 1). Safari: Aa, Website Settings, set Location to Allow. Also Settings, Privacy & Security, Location Services, Safari Websites.',
+  geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
+  geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
+  found:'{n} sights within {r}.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
+  routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
+ it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
+  modeList:'Elenco dei luoghi',modeCam:'Torna alla fotocamera',settings:'Impostazioni',language:'Lingua',auto:'Automatica (telefono)',close:'Chiudi',radius:'Raggio',
+  manual:'Bussola non rilevata. Imposta la direzione manualmente:',
+  noCam:'Fotocamera non disponibile. La pagina deve essere aperta tramite https e la fotocamera deve essere consentita.',noGeo:'La posizione non è supportata.',geoWait:'Ricerca della posizione …',
+  geo1:'Posizione bloccata (codice 1). Safari: Aa, Impostazioni sito web, Posizione su Consenti. Inoltre Impostazioni, Privacy e sicurezza, Servizi di localizzazione, Siti web di Safari.',
+  geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
+  geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
+  found:'{n} luoghi di interesse nel raggio di {r}.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
+  routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
+};
+const $ = id => document.getElementById(id);
+let pref = 'auto';
+try { pref = localStorage.getItem('lang') || 'auto'; } catch (e) {}
+function curLang() {
+  if (STR[pref]) return pref;
+  const n = (navigator.language || 'de').slice(0, 2).toLowerCase();
+  return STR[n] ? n : 'de';
+}
+let lang = curLang();
+function t(k, v) {
+  let s = (STR[lang] && STR[lang][k]) || STR.de[k] || k;
+  if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]);
+  return s;
+}
+
+const HFOV = 60, MAXR = 2000;
+let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
+let rawCount = 0, osmCount = 0, manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
+
+const R = 6371000, rad = Math.PI / 180;
+function geo(a, b) {
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  const d = 2 * R * Math.asin(Math.sqrt(x));
+  const y = Math.sin(dLon) * Math.cos(b.lat * rad);
+  const z = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dLon);
+  return { d, brg: (Math.atan2(y, z) / rad + 360) % 360 };
+}
+const status = s => { $('status').textContent = s; };
+const fmtYear = y => y < 0 ? Math.abs(y) + ' ' + t('bc') : String(y);
+function yearText(s) {
+  if (s.year == null) return t('yearUnknown');
+  return t('year_' + s.yearKind) + ' ' + (s.yearApprox ? 'ca. ' : '') + fmtYear(s.year) + ' (' + t('src_' + s.yearSrc) + ')';
+}
+
+function applyStatic() {
+  document.documentElement.lang = lang;
+  $('hTitle').textContent = t('title');
+  $('hIntro').textContent = t('intro');
+  $('go').textContent = t('go');
+  $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
+  $('manualTxt').textContent = t('manual');
+  $('lblLang').textContent = t('language');
+  $('langSel').options[0].textContent = t('auto');
+  $('langSel').value = STR[pref] ? pref : 'auto';
+  $('sApple').textContent = t('routeApple');
+  $('sGoogle').textContent = t('routeGoogle');
+  $('sLink').textContent = t('more');
+  $('sOsm').textContent = t('osmLink');
+  buildCats();
+  $('gear').setAttribute('aria-label', t('settings'));
+  $('close').setAttribute('aria-label', t('close'));
+  $('rad').setAttribute('aria-label', t('radius'));
+}
+
+async function start() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      await DeviceOrientationEvent.requestPermission();
+    }
+  } catch (e) {}
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    $('cam').srcObject = s;
+  } catch (e) {
+    status(t('noCam'));
+  }
+  $('start').hidden = true;
+  $('ctl').hidden = false;
+  $('gear').hidden = false;
+  $('cross').hidden = false;
+  window.addEventListener('deviceorientationabsolute', onOri, true);
+  window.addEventListener('deviceorientation', onOri, true);
+  if (!navigator.geolocation) { status(t('noGeo')); return; }
+  status(t('geoWait'));
+  watchGeo(true);
+  setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 3000);
+  requestAnimationFrame(frame);
+}
+
+function watchGeo(high) {
+  if (geoId !== null) navigator.geolocation.clearWatch(geoId);
+  geoId = navigator.geolocation.watchPosition(onPos, err => {
+    const framed = window.top !== window.self ? t('geoFrame') : '';
+    if (err.code === 1) status(t('geo1') + framed);
+    else if (high) { status(t('geoRetry', { c: err.code })); watchGeo(false); }
+    else status(t('geoFail', { c: err.code }) + framed);
+  }, { enableHighAccuracy: high, maximumAge: 10000, timeout: 20000 });
+}
+
+function onOri(e) {
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute || e.type === 'deviceorientationabsolute') { if (e.alpha != null) h = (360 - e.alpha) % 360; }
+  if (e.beta != null) pitch += ((e.beta - 90) - pitch) * 0.2;
+  if (h === null || manual) return;
+  if (heading === null) heading = h;
+  else { const d = ((h - heading + 540) % 360) - 180; heading = (heading + d * 0.25 + 360) % 360; }
+}
+$('slider').oninput = e => { heading = +e.target.value; };
+
+function onPos(p) {
+  pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  if (!lastFetch || geo(lastFetch, pos).d > 150) load();
+}
+
+function claimYear(cl, prop) {
+  try {
+    const tm = cl[prop][0].mainsnak.datavalue.value.time;
+    const m = /^([+-])(\d+)-/.exec(tm);
+    if (m) return (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
+  } catch (e) {}
+  return null;
+}
+
+async function getJson(u, tries) {
+  for (let i = 0; i <= tries; i++) {
+    try {
+      const r = await fetch(u);
+      if (r.ok) { const j = await r.json(); if (!j.error) return j; }
+    } catch (e) {}
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  throw new Error('fetch failed');
+}
+
+const CATS = ['church', 'castle', 'museum', 'monument', 'other'];
+const catOn = { church: true, castle: true, museum: true, monument: true, other: true };
+
+function buildCats() {
+  const box = $('cats');
+  box.replaceChildren();
+  const lg = document.createElement('legend'); lg.textContent = t('cats'); box.append(lg);
+  for (const c of CATS) {
+    const lb = document.createElement('label'), cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = catOn[c];
+    cb.onchange = () => { catOn[c] = cb.checked; apply(); };
+    lb.append(cb, document.createTextNode(t('cat_' + c)));
+    box.append(lb);
+  }
+}
+
+function catFromText(x) {
+  if (/kirche|kapelle|\bdom\b|münster|kloster|abtei|church|chapel|cathedral|abbey|chiesa|cappella|duomo/i.test(x)) return 'church';
+  if (/\bburg\b|schloss|festung|ruine|castle|\bfort\b|palace|castello|palazzo/i.test(x)) return 'castle';
+  if (/museum|galerie|museo/i.test(x)) return 'museum';
+  if (/denkmal|monument|memorial|statue|brunnen|kreuz|fountain|fontana|mahnmal/i.test(x)) return 'monument';
+  return 'other';
+}
+
+function classifyOsm(tg) {
+  if (tg.amenity === 'place_of_worship' || tg.historic === 'church') return 'church';
+  if (tg.tourism === 'museum' || tg.tourism === 'gallery') return 'museum';
+  if (['castle', 'fort', 'manor', 'ruins', 'city_gate'].includes(tg.historic)) return 'castle';
+  if (['monument', 'memorial', 'wayside_cross', 'wayside_shrine', 'archaeological_site', 'building'].includes(tg.historic)
+      || tg.tourism === 'artwork' || tg.amenity === 'fountain') return 'monument';
+  if (tg.tourism === 'attraction' || tg.tourism === 'viewpoint' || tg.historic === 'tower'
+      || ['tower', 'lighthouse', 'windmill', 'watermill'].includes(tg.man_made)) return 'other';
+  return null;
+}
+
+function osmYear(d) {
+  const m = d && /(\d{4})/.exec(d);
+  return m ? { y: parseInt(m[1], 10), approx: /^[~?]|before|after|circa/i.test(d) } : null;
+}
+
+async function fetchPlaces(myLang) {
+  const a = '(around:' + MAXR + ',' + pos.lat + ',' + pos.lon + ')';
+  const q = '[out:json][timeout:25];('
+    + 'nwr["tourism"~"^(attraction|museum|gallery|viewpoint|artwork)$"]["name"]' + a + ';'
+    + 'nwr["historic"~"^(monument|memorial|castle|ruins|church|city_gate|tower|fort|manor|building|archaeological_site|wayside_cross|wayside_shrine)$"]["name"]' + a + ';'
+    + 'nwr["amenity"~"^(place_of_worship|fountain)$"]["name"]' + a + ';'
+    + 'nwr["man_made"~"^(tower|lighthouse|windmill|watermill)$"]["name"]' + a + ';'
+    + 'nwr["wikidata"]["start_date"]' + a + ';'
+    + ');out tags center 250;';
+  const j = await (await fetchT('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q), 15000)).json();
+  return (j.elements || []).map(e => {
+    const tg = e.tags || {}, c = e.center || { lat: e.lat, lon: e.lon };
+    if (c.lat == null || c.lon == null) return null;
+    return {
+      type: e.type, id: e.id, lat: c.lat, lon: c.lon,
+      name: tg['name:' + myLang] || tg.name || '', qid: tg.wikidata || null,
+      date: tg.start_date || tg.construction_date || null, desc: tg.description || '', cat: classifyOsm(tg)
+    };
+  }).filter(Boolean);
+}
+
+const normName = x => (x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function mergePlaces(list, items) {
+  for (const it of items) {
+    const g = geo(pos, it), y = osmYear(it.date);
+    let s = it.qid ? list.find(x => x.qid === it.qid) : null;
+    if (!s && it.name) {
+      const n = normName(it.name);
+      s = list.find(x => {
+        const m = normName(x.title);
+        return n.length > 3 && m.length > 3 && (m.includes(n) || n.includes(m)) && geo(x, it).d < 120;
+      });
+    }
+    if (s) {
+      if (!s.osm) s.osm = it.type + '/' + it.id;
+      if (it.cat && s.catSrc !== 'osm') { s.cat = it.cat; s.catSrc = 'osm'; }
+      if (y && s.yearSrc !== 'wd') { s.year = y.y; s.yearKind = 'built'; s.yearSrc = 'osm'; s.yearApprox = y.approx; }
+    } else if (it.cat && it.name) {
+      list.push({
+        title: it.name, desc: it.desc || t('cat_' + it.cat),
+        year: y ? y.y : null, yearKind: y ? 'built' : null, yearSrc: y ? 'osm' : null, yearApprox: y ? y.approx : false,
+        text: it.desc || '', textDe: '', textLang: lang, localTitle: null, id: null, img: null, imgName: null,
+        qid: it.qid, osm: it.type + '/' + it.id, cat: it.cat, catSrc: 'osm', lat: it.lat, lon: it.lon, d: g.d, brg: g.brg
+      });
+    }
+  }
+}
+
+async function loadWiki(myLang) {
+  const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
+    + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + MAXR + '&ggslimit=20'
+    + '&prop=coordinates%7Cpageprops%7Cextracts%7Cpageimages&ppprop=wikibase_item&piprop=thumbnail%7Cname&pithumbsize=640&pilimit=max'
+    + '&exintro=1&explaintext=1&exchars=800&exlimit=max&colimit=max';
+  let pages = [];
+  for (let a = 0; a < 2 && !pages.length; a++) {
+    const j = await getJson(u, 2);
+    pages = Object.values((j.query || {}).pages || {}).filter(p => p.coordinates);
+    if (!pages.length && a === 0) await new Promise(res => setTimeout(res, 1500));
+  }
+  rawCount = pages.length;
+  const ids = pages.map(p => p.pageprops && p.pageprops.wikibase_item).filter(Boolean);
+  let ent = {};
+  if (ids.length) {
+    const langs = [...new Set([myLang, 'de', 'en'])].join('%7C');
+    const w = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims%7Cdescriptions%7Clabels%7Csitelinks'
+      + '&sitefilter=dewiki%7Cenwiki%7Citwiki&languages=' + langs + '&ids=' + ids.join('%7C');
+    ent = (await getJson(w, 1).catch(() => ({}))).entities || {};
+  }
+  const skip = /^(ehemalige[rs]? (?:Gemeinde|Ortsteil|Stadtteil|Stadt|Dorf|Siedlung)|former (?:municipality|village|district)|Gemeindeteil|Weiler|Einöde|Siedlung|Kirchdorf|Pfarrdorf|Stadtviertel|Bauerschaft|hamlet|locality|Stadtgemeinde|Gemeinde|Marktgemeinde|Landgemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)(?![\p{L}])/iu;
+  const list = [];
+  for (const p of pages) {
+    const qid = p.pageprops && p.pageprops.wikibase_item;
+    const q = ent[qid] || {};
+    const lab = k => q.labels && q.labels[k] && q.labels[k].value;
+    const dsc = k => q.descriptions && q.descriptions[k] && q.descriptions[k].value;
+    const desc = dsc(myLang) || dsc('de') || dsc('en') || '';
+    if (skip.test(dsc('de') || desc)) continue;
+    let year = null, kind = null;
+    for (const [pr, k] of [['P571', 'built'], ['P1619', 'opened'], ['P1249', 'mentioned']]) {
+      const y = claimYear(q.claims || {}, pr);
+      if (y != null) { year = y; kind = k; break; }
+    }
+    const sl = q.sitelinks && q.sitelinks[myLang + 'wiki'];
+    const g = geo(pos, { lat: p.coordinates[0].lat, lon: p.coordinates[0].lon });
+    list.push({
+      title: myLang === 'de' ? p.title : (lab(myLang) || lab('de') || p.title),
+      desc, year, yearKind: kind, yearSrc: year != null ? 'wd' : null, yearApprox: false,
+      text: p.extract || '', textDe: p.extract || '', textLang: 'de',
+      localTitle: myLang !== 'de' && sl ? sl.title : null,
+      id: p.pageid, img: p.thumbnail ? p.thumbnail.source : null, imgName: p.pageimage || null, qid, osm: null,
+      cat: catFromText((dsc('de') || desc) + ' ' + p.title), catSrc: 'text',
+      lat: p.coordinates[0].lat, lon: p.coordinates[0].lon, d: g.d, brg: g.brg
+    });
+  }
+  list.sort((a, b) => a.d - b.d);
+  return list;
+}
+
+async function load() {
+  lastFetch = { ...pos };
+  const token = ++loadToken, myLang = lang;
+  status(t('searching'));
+  osmCount = 0;
+  const osmP = fetchPlaces(myLang).catch(() => null);
+  let list = [], wikiOk = true;
+  try { list = await loadWiki(myLang); } catch (e) { wikiOk = false; }
+  if (token !== loadToken) return;
+  all = list;
+  if (list.length) apply();
+  const en = enrich(list, myLang, token);
+  const items = await osmP;
+  if (token !== loadToken) return;
+  if (items) { osmCount = items.length; mergePlaces(list, items); list.sort((a, b) => a.d - b.d); }
+  if (!wikiOk && !items) { status(t('loadErr')); return; }
+  apply();
+  await en;
+}
+
+const Y = '(1[0-9]{3}|20[0-2][0-9])';
+const KW = '(?:erbaut|errichtet|gebaut|gegründet|fertiggestellt|geweiht)';
+const PATTERNS = [
+  [new RegExp('\\b' + Y + '\\b[^.]{0,40}?\\b' + KW, 'i'), 'built'],
+  [new RegExp('\\b' + KW + '\\b[^.]{0,60}?\\b' + Y + '\\b', 'i'), 'built'],
+  [new RegExp('\\b' + Y + '\\b[^.]{0,30}?erstmals[^.]{0,20}?erwähnt', 'i'), 'mentioned'],
+  [new RegExp('erstmals[^.]{0,40}?erwähnt[^.]{0,40}?\\b' + Y + '\\b', 'i'), 'mentioned']
+];
+function guessYear(text) {
+  for (const [re, kind] of PATTERNS) {
+    const m = re.exec(text || '');
+    if (m) return { y: parseInt(m[1], 10), kind };
+  }
+  return null;
+}
+
+function fetchT(u, ms) {
+  const c = new AbortController();
+  const id = setTimeout(() => c.abort(), ms);
+  return fetch(u, { signal: c.signal }).finally(() => clearTimeout(id));
+}
+
+async function enrich(list, myLang, token) {
+  const alive = () => token === loadToken && myLang === lang;
+  // 1. Jahreszahl aus dem Wikipedia-Text (sofort, ohne Netz; unsicher, deshalb "ca.")
+  for (const s of list) {
+    if (s.year != null) continue;
+    const g = guessYear(s.textDe);
+    if (g) { s.year = g.y; s.yearKind = g.kind; s.yearSrc = 'text'; s.yearApprox = true; }
+  }
+  if (alive()) apply();
+  // 2. Beschreibung in der gewählten Sprache
+  if (myLang !== 'de') {
+    const withT = list.filter(s => s.localTitle);
+    if (withT.length) {
+      try {
+        const u = 'https://' + myLang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts&exintro=1&explaintext=1&exchars=800&exlimit=max&titles='
+          + encodeURIComponent(withT.map(s => s.localTitle).join('|'));
+        const q = (await (await fetchT(u, 10000)).json()).query || {};
+        const norm = {}, red = {}, byTitle = {};
+        (q.normalized || []).forEach(n => { norm[n.from] = n.to; });
+        (q.redirects || []).forEach(r => { red[r.from] = r.to; });
+        Object.values(q.pages || {}).forEach(pg => { byTitle[pg.title] = pg; });
+        for (const s of withT) {
+          const k = norm[s.localTitle] || s.localTitle;
+          const pg = byTitle[red[k] || k];
+          if (pg && pg.extract) { s.text = pg.extract; s.textLang = myLang; }
+        }
+      } catch (e) {}
+      if (alive()) apply();
+    }
+  }
+}
+
+function apply() {
+  const vis = all.filter(x => x.d <= radius && catOn[x.cat || 'other']);
+  build(vis.slice(0, 15));
+  buildList(vis);
+  const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
+  status(vis.length ? t('found', { n: vis.length, r }) : t('none', { r }) + (all.length ? '' : ' ' + t('raw', { a: rawCount, b: all.length, c: osmCount })));
+}
+
+function snip(s) {
+  const x = (s.text || '').replace(/\s+/g, ' ').trim();
+  return x.length > 150 ? x.slice(0, 150).replace(/\s\S*$/, '') + ' …' : x;
+}
+
+function build(list) {
+  $('overlay').replaceChildren();
+  tags = list.map(s => {
+    const el = document.createElement('button');
+    el.className = 'tag'; el.hidden = true;
+    const b = document.createElement('b'); b.textContent = s.title;
+    const d = document.createElement('small'); d.textContent = s.desc || t('sight');
+    const y = document.createElement('small'); y.className = 'year'; y.textContent = yearText(s);
+    const m = document.createElement('small'); m.textContent = t('away', { n: Math.round(s.d) });
+    el.append(b, d, y, m);
+    const sn = snip(s);
+    if (sn) { const mo = document.createElement('small'); mo.className = 'more'; mo.textContent = sn; el.append(mo); }
+    const h = document.createElement('small'); h.className = 'hint'; h.textContent = t('tapMore'); el.append(h);
+    el.onclick = () => openSheet(s);
+    $('overlay').append(el);
+    return { s, el, aim: false, w: 0, h: 0, rel: 0, on: false };
+  });
+}
+
+function buildList(vis) {
+  $('list').replaceChildren();
+  rows = vis.map(x => {
+    const el = document.createElement('button'); el.className = 'row';
+    const ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '↑';
+    const tx = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = x.title;
+    const m = document.createElement('small'); m.textContent = yearText(x) + ', ' + t('away', { n: Math.round(x.d) });
+    tx.append(b, m); el.append(ar, tx);
+    el.onclick = () => openSheet(x);
+    $('list').append(el);
+    return { s: x, ar };
+  });
+}
+
+function frame() {
+  if (heading !== null) {
+    if (mode === 'cam') {
+      const ov = $('overlay'), W = ov.clientWidth, H = ov.clientHeight, placed = [];
+      let aim = null, best = 7;
+      for (const tg of tags) {
+        tg.rel = ((tg.s.brg - heading + 540) % 360) - 180;
+        tg.on = Math.abs(tg.rel) < HFOV / 2 + 4;
+        if (tg.on && Math.abs(tg.rel) < best) { best = Math.abs(tg.rel); aim = tg; }
+      }
+      const order = aim ? [aim, ...tags.filter(x => x !== aim)] : tags;
+      for (const tg of order) {
+        tg.el.hidden = !tg.on;
+        if (!tg.on) continue;
+        const isAim = tg === aim;
+        if (isAim !== tg.aim) { tg.aim = isAim; tg.el.classList.toggle('aim', isAim); tg.w = 0; }
+        if (!tg.w || isAim) { tg.w = tg.el.offsetWidth; tg.h = tg.el.offsetHeight; }
+        const k = isAim ? 1.06 : Math.min(1, Math.max(0.72, 1 - tg.s.d / 4000));
+        const w = tg.w * k, h = tg.h * k, x = W * (0.5 + tg.rel / HFOV);
+        const base = H * 0.36 + pitch * 2.2 * H / 100, step = h + 6;
+        let y = base;
+        for (let i = 0; i < 14; i++) {
+          y = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
+          if (!placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < (r.h + h) / 2)) break;
+        }
+        placed.push({ x, y, w, h });
+        const st = tg.el.style;
+        st.left = x + 'px'; st.top = y + 'px';
+        st.transform = 'translate(-50%,-50%) scale(' + k.toFixed(2) + ')';
+        st.opacity = isAim ? 1 : Math.min(1, Math.max(0.6, 1 - tg.s.d / 3500)).toFixed(2);
+        st.zIndex = isAim ? 3 : 1;
+      }
+    } else {
+      for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading) + 'deg)';
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function openSheet(s) {
+  $('sTitle').textContent = s.title;
+  $('sMeta').textContent = yearText(s) + ', ' + t('away', { n: Math.round(s.d) });
+  const im = $('sImg');
+  if (s.img) {
+    im.onerror = () => { im.hidden = true; $('sImgCap').hidden = true; };
+    im.src = s.img; im.alt = s.title; im.hidden = false;
+    $('sImgSrc').textContent = t('photo');
+    $('sImgSrc').href = s.imgName ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(s.imgName) : s.img;
+    $('sImgCap').hidden = false;
+  } else { im.hidden = true; im.removeAttribute('src'); $('sImgCap').hidden = true; }
+  $('sText').textContent = s.text || s.desc || t('noText');
+  const fb = s.text && lang !== 'de' && s.textLang === 'de';
+  $('sNote').textContent = fb ? t('fallbackNote') : '';
+  $('sNote').hidden = !fb;
+  const hasWiki = !!(s.localTitle || s.id);
+  $('sLink').hidden = !hasWiki;
+  if (hasWiki) {
+    $('sLink').href = s.localTitle
+      ? 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(s.localTitle.replace(/ /g, '_'))
+      : 'https://de.wikipedia.org/?curid=' + s.id;
+  }
+  $('sOsm').hidden = !s.osm;
+  if (s.osm) $('sOsm').href = 'https://www.openstreetmap.org/' + s.osm;
+  $('sApple').href = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w';
+  $('sGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lon + '&travelmode=walking';
+  $('sheet').hidden = false;
+}
+
+$('close').onclick = () => { $('sheet').hidden = true; };
+$('go').onclick = start;
+$('rad').onchange = e => { radius = +e.target.value; apply(); };
+$('modeBtn').onclick = () => {
+  mode = mode === 'cam' ? 'list' : 'cam';
+  $('list').hidden = mode === 'cam';
+  $('overlay').hidden = mode === 'list';
+  $('cross').hidden = mode === 'list';
+  $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
+};
+$('gear').onclick = () => { $('settings').hidden = !$('settings').hidden; };
+$('langSel').onchange = e => {
+  pref = e.target.value;
+  try { localStorage.setItem('lang', pref); } catch (err) {}
+  lang = curLang();
+  $('settings').hidden = true;
+  applyStatic();
+  if (pos) load();
+};
+applyStatic();
+</script>
+</body>
+</html>
