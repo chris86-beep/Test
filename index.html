@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sehenswürdigkeiten-Kamera</title>
+<style>
+:root{--ink:#10151c;--text:#f3f5f7;--muted:#a9b4c0;--accent:#f2d54b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#overlay{position:fixed;inset:0;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag b{display:block;font-size:15px;line-height:1.25}
+.tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag .year{font-size:13px;font-weight:600;color:var(--accent)}
+#status{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:linear-gradient(rgba(16,21,28,.85),rgba(16,21,28,0));font-size:13px;color:var(--muted);pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:var(--ink)}
+#start h1{margin:0;font-size:28px;line-height:1.15}
+#start p{margin:0;color:var(--muted);max-width:34ch}
+button.primary{align-self:flex-start;background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:13px 22px;font:600 16px system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:var(--ink);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#sheet h2{margin:0 36px 2px 0;font-size:20px;line-height:1.2}
+#sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
+#sheet p{margin:8px 0;max-width:60ch}
+#sheet a{color:var(--accent)}
+#close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);font-size:20px;cursor:pointer}
+#manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
+#manual input{width:100%}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<div id="overlay"></div>
+<div id="status"></div>
+
+<div id="start">
+  <h1>Sehenswürdigkeiten live in der Kamera</h1>
+  <p>Halte das Handy hoch (Hochformat). Die App zeigt Sehenswürdigkeiten in der Nähe mit Kurzinfo und Baujahr über dem Kamerabild. Tippe auf eine Info, um mehr zu lesen.</p>
+  <button class="primary" id="go">Kamera starten</button>
+</div>
+
+<div id="manual" hidden>
+  Kein Kompass erkannt. Blickrichtung manuell einstellen:
+  <input id="slider" type="range" min="0" max="359" value="0">
+</div>
+
+<div id="sheet" hidden>
+  <button id="close" aria-label="Schließen">×</button>
+  <h2 id="sTitle"></h2>
+  <div class="meta" id="sMeta"></div>
+  <p id="sText"></p>
+  <a id="sLink" target="_blank" rel="noopener">Mehr auf Wikipedia</a>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const HFOV = 60;          // grobes horizontales Sichtfeld der Kamera in Grad
+const RADIUS = 1500;      // Suchradius in Metern
+let pos = null, heading = null, pitch = 0, tags = [], lastFetch = null, manual = false;
+
+const R = 6371000, rad = Math.PI / 180;
+function geo(a, b) {
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  const d = 2 * R * Math.asin(Math.sqrt(x));
+  const y = Math.sin(dLon) * Math.cos(b.lat * rad);
+  const z = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dLon);
+  return { d, brg: (Math.atan2(y, z) / rad + 360) % 360 };
+}
+const status = t => { $('status').textContent = t; };
+const fmtYear = y => y < 0 ? Math.abs(y) + ' v. Chr.' : String(y);
+
+async function start() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      await DeviceOrientationEvent.requestPermission();
+    }
+  } catch (e) {}
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    $('cam').srcObject = s;
+  } catch (e) {
+    status('Kamera nicht verfügbar. Die Seite muss über https geöffnet werden und die Kamera erlaubt sein.');
+  }
+  $('start').hidden = true;
+  window.addEventListener('deviceorientationabsolute', onOri, true);
+  window.addEventListener('deviceorientation', onOri, true);
+  if (!navigator.geolocation) { status('Standort wird nicht unterstützt.'); return; }
+  status('Standort wird gesucht …');
+  watchGeo(true);
+  setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 3000);
+  requestAnimationFrame(frame);
+}
+
+let geoId = null;
+function watchGeo(high) {
+  if (geoId !== null) navigator.geolocation.clearWatch(geoId);
+  geoId = navigator.geolocation.watchPosition(onPos, err => {
+    const framed = window.top !== window.self ? ' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.' : '';
+    if (err.code === 1) {
+      status('Standort blockiert (Code 1). Safari: Aa, Einstellungen für Website, Standort auf Erlauben. Außerdem Einstellungen, Datenschutz, Ortungsdienste, Safari-Websites.' + framed);
+    } else if (high) {
+      status('Genauer Standort nicht verfügbar (Code ' + err.code + '). Versuche ungefähren Standort …');
+      watchGeo(false);
+    } else {
+      status('Standort nicht ermittelbar (Code ' + err.code + '). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.' + framed);
+    }
+  }, { enableHighAccuracy: high, maximumAge: 10000, timeout: 20000 });
+}
+
+function onOri(e) {
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute || e.type === 'deviceorientationabsolute') { if (e.alpha != null) h = (360 - e.alpha) % 360; }
+  if (e.beta != null) pitch += ((e.beta - 90) - pitch) * 0.2;
+  if (h === null || manual) return;
+  if (heading === null) heading = h;
+  else { const d = ((h - heading + 540) % 360) - 180; heading = (heading + d * 0.25 + 360) % 360; }
+}
+$('slider').oninput = e => { heading = +e.target.value; };
+
+function onPos(p) {
+  pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  if (!lastFetch || geo(lastFetch, pos).d > 150) load();
+}
+
+async function load() {
+  lastFetch = { ...pos };
+  status('Sehenswürdigkeiten werden gesucht …');
+  try {
+    const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
+      + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + RADIUS + '&ggslimit=20'
+      + '&prop=coordinates%7Cpageprops%7Cextracts&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=600&exlimit=max&colimit=max';
+    const pages = Object.values(((await (await fetch(u)).json()).query || {}).pages || {}).filter(p => p.coordinates);
+    const ids = pages.map(p => p.pageprops && p.pageprops.wikibase_item).filter(Boolean);
+    let ent = {};
+    if (ids.length) {
+      const w = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims%7Cdescriptions&languages=de&ids=' + ids.join('%7C');
+      ent = (await (await fetch(w)).json()).entities || {};
+    }
+    const skip = /^(Gemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung)/;
+    const list = [];
+    for (const p of pages) {
+      const q = ent[p.pageprops && p.pageprops.wikibase_item] || {};
+      const desc = (q.descriptions && q.descriptions.de && q.descriptions.de.value) || '';
+      if (skip.test(desc)) continue;
+      let year = null;
+      try {
+        const t = q.claims.P571[0].mainsnak.datavalue.value.time;
+        const m = /^([+-])(\d+)-/.exec(t);
+        if (m) year = (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
+      } catch (e) {}
+      const c = { lat: p.coordinates[0].lat, lon: p.coordinates[0].lon };
+      const g = geo(pos, c);
+      list.push({ title: p.title, desc, year, text: p.extract || '', id: p.pageid, d: g.d, brg: g.brg });
+    }
+    list.sort((a, b) => a.d - b.d);
+    build(list.slice(0, 12));
+    status(list.length ? list.length + ' Sehenswürdigkeiten im Umkreis von ' + (RADIUS / 1000) + ' km. Blick umher schweifen lassen.'
+                       : 'Keine Sehenswürdigkeiten in der Nähe gefunden.');
+  } catch (e) {
+    status('Daten konnten nicht geladen werden. Internetverbindung prüfen.');
+  }
+}
+
+function build(list) {
+  $('overlay').replaceChildren();
+  tags = list.map((s, i) => {
+    const el = document.createElement('button');
+    el.className = 'tag'; el.hidden = true;
+    const b = document.createElement('b'); b.textContent = s.title;
+    const d = document.createElement('small'); d.textContent = s.desc || 'Sehenswürdigkeit';
+    const y = document.createElement('small'); y.className = 'year';
+    y.textContent = s.year != null ? 'Baujahr ' + fmtYear(s.year) : 'Baujahr unbekannt';
+    const m = document.createElement('small'); m.textContent = Math.round(s.d) + ' m entfernt';
+    el.append(b, d, y, m);
+    el.onclick = () => openSheet(s);
+    $('overlay').append(el);
+    return { s, el, row: i % 4 };
+  });
+}
+
+function frame() {
+  if (heading !== null) {
+    for (const t of tags) {
+      const rel = ((t.s.brg - heading + 540) % 360) - 180;
+      const on = Math.abs(rel) < HFOV / 2;
+      t.el.hidden = !on;
+      if (on) {
+        t.el.style.left = (50 + rel / HFOV * 100) + '%';
+        t.el.style.top = (32 + t.row * 13 + pitch * 2.2) + '%';
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function openSheet(s) {
+  $('sTitle').textContent = s.title;
+  $('sMeta').textContent = (s.year != null ? 'Baujahr ' + fmtYear(s.year) : 'Baujahr unbekannt') + ', ' + Math.round(s.d) + ' m entfernt';
+  $('sText').textContent = s.text || s.desc || 'Keine weitere Beschreibung vorhanden.';
+  $('sLink').href = 'https://de.wikipedia.org/?curid=' + s.id;
+  $('sheet').hidden = false;
+}
+$('close').onclick = () => { $('sheet').hidden = true; };
+$('go').onclick = start;
+</script>
+</body>
+</html>
