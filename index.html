@@ -15,23 +15,25 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 .tag b{display:block;font-size:15px;line-height:1.25}
 .tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag .year{font-size:13px;font-weight:600;color:var(--accent)}
-#status{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:linear-gradient(rgba(16,21,28,.85),rgba(16,21,28,0));font-size:13px;color:var(--muted);pointer-events:none}
+#status{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) 64px 10px 14px;background:linear-gradient(rgba(16,21,28,.85),rgba(16,21,28,0));font-size:13px;color:var(--muted);pointer-events:none}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px;background:var(--ink)}
 #start h1{margin:0;font-size:28px;line-height:1.15}
 #start p{margin:0;color:var(--muted);max-width:34ch}
 button.primary{align-self:flex-start;background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:13px 22px;font:600 16px system-ui,sans-serif;cursor:pointer}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #sheet{z-index:10;position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:var(--ink);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
 #sheet h2{margin:0 36px 2px 0;font-size:20px;line-height:1.2}
 #sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
 #sheet p{margin:8px 0;max-width:60ch}
-#sheet a{color:var(--accent)}
+#sheet .note{font-size:13px;color:var(--muted)}
+#sheet a{color:var(--accent);display:inline-block;padding:6px 0}
 #close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);font-size:20px;cursor:pointer}
 #manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
 #manual input{width:100%}
-#sheet p a{display:inline-block;padding:6px 0}
 #ctl{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:space-between;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
-#ctl button,#ctl select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
+#ctl button,#ctl select,#settings select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:44px;height:44px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);font-size:22px;line-height:1;cursor:pointer}
+#settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 56px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
 .row b{display:block;font-size:15px;line-height:1.25}
@@ -43,42 +45,102 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <video id="cam" autoplay playsinline muted></video>
 <div id="overlay"></div>
 <div id="status"></div>
+<button id="gear" hidden>⚙︎</button>
+<div id="settings" hidden>
+  <label for="langSel" id="lblLang"></label>
+  <select id="langSel">
+    <option value="auto"></option>
+    <option value="de">Deutsch</option>
+    <option value="en">English</option>
+    <option value="it">Italiano</option>
+  </select>
+</div>
 
 <div id="start">
-  <h1>Sehenswürdigkeiten live in der Kamera</h1>
-  <p>Halte das Handy hoch (Hochformat). Die App zeigt Sehenswürdigkeiten in der Nähe mit Kurzinfo und Baujahr über dem Kamerabild. Tippe auf eine Info, um mehr zu lesen.</p>
-  <button class="primary" id="go">Kamera starten</button>
+  <h1 id="hTitle"></h1>
+  <p id="hIntro"></p>
+  <button class="primary" id="go"></button>
 </div>
 
 <div id="list" hidden></div>
 <div id="ctl" hidden>
-  <button id="modeBtn">Liste aller Orte</button>
-  <select id="rad" aria-label="Radius">
+  <button id="modeBtn"></button>
+  <select id="rad">
     <option value="300">300 m</option><option value="500">500 m</option>
     <option value="1000" selected>1 km</option><option value="2000">2 km</option>
   </select>
 </div>
 
 <div id="manual" hidden>
-  Kein Kompass erkannt. Blickrichtung manuell einstellen:
+  <span id="manualTxt"></span>
   <input id="slider" type="range" min="0" max="359" value="0">
 </div>
 
 <div id="sheet" hidden>
-  <button id="close" aria-label="Schließen">×</button>
+  <button id="close">×</button>
   <h2 id="sTitle"></h2>
   <div class="meta" id="sMeta"></div>
   <p id="sText"></p>
-  <p><a id="sApple" target="_blank" rel="noopener">Route in Apple Karten</a><br>
-  <a id="sGoogle" target="_blank" rel="noopener">Route in Google Maps</a><br>
-  <a id="sLink" target="_blank" rel="noopener">Mehr auf Wikipedia</a></p>
+  <p class="note" id="sNote" hidden></p>
+  <p><a id="sApple" target="_blank" rel="noopener"></a><br>
+  <a id="sGoogle" target="_blank" rel="noopener"></a><br>
+  <a id="sLink" target="_blank" rel="noopener"></a></p>
 </div>
 
 <script>
+const STR = {
+ de:{title:'Sehenswürdigkeiten live in der Kamera',intro:'Halte das Handy hoch (Hochformat). Die App zeigt Sehenswürdigkeiten in der Nähe mit Kurzinfo und Baujahr über dem Kamerabild. Tippe auf eine Info, um mehr zu lesen.',go:'Kamera starten',
+  modeList:'Liste aller Orte',modeCam:'Zurück zur Kamera',settings:'Einstellungen',language:'Sprache',auto:'Automatisch (Handy)',close:'Schließen',radius:'Radius',
+  manual:'Kein Kompass erkannt. Blickrichtung manuell einstellen:',
+  noCam:'Kamera nicht verfügbar. Die Seite muss über https geöffnet werden und die Kamera erlaubt sein.',noGeo:'Standort wird nicht unterstützt.',geoWait:'Standort wird gesucht …',
+  geo1:'Standort blockiert (Code 1). Safari: Aa, Einstellungen für Website, Standort auf Erlauben. Außerdem Einstellungen, Datenschutz, Ortungsdienste, Safari-Websites.',
+  geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
+  geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
+  found:'{n} Sehenswürdigkeiten im Umkreis von {r}.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
+  sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
+  routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
+ en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
+  modeList:'List all places',modeCam:'Back to camera',settings:'Settings',language:'Language',auto:'Automatic (phone)',close:'Close',radius:'Radius',
+  manual:'No compass detected. Set your viewing direction manually:',
+  noCam:'Camera not available. The page must be opened over https and camera access must be allowed.',noGeo:'Location is not supported.',geoWait:'Finding your location …',
+  geo1:'Location blocked (code 1). Safari: Aa, Website Settings, set Location to Allow. Also Settings, Privacy & Security, Location Services, Safari Websites.',
+  geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
+  geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
+  found:'{n} sights within {r}.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
+  sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
+  routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
+ it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
+  modeList:'Elenco dei luoghi',modeCam:'Torna alla fotocamera',settings:'Impostazioni',language:'Lingua',auto:'Automatica (telefono)',close:'Chiudi',radius:'Raggio',
+  manual:'Bussola non rilevata. Imposta la direzione manualmente:',
+  noCam:'Fotocamera non disponibile. La pagina deve essere aperta tramite https e la fotocamera deve essere consentita.',noGeo:'La posizione non è supportata.',geoWait:'Ricerca della posizione …',
+  geo1:'Posizione bloccata (codice 1). Safari: Aa, Impostazioni sito web, Posizione su Consenti. Inoltre Impostazioni, Privacy e sicurezza, Servizi di localizzazione, Siti web di Safari.',
+  geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
+  geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
+  found:'{n} luoghi di interesse nel raggio di {r}.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
+  sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
+  routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
+};
 const $ = id => document.getElementById(id);
-const HFOV = 60;          // grobes horizontales Sichtfeld der Kamera in Grad
-const MAXR = 2000;       // geladener Maximalradius in Metern
-let pos = null, heading = null, pitch = 0, tags = [], lastFetch = null, manual = false;
+let pref = 'auto';
+try { pref = localStorage.getItem('lang') || 'auto'; } catch (e) {}
+function curLang() {
+  if (STR[pref]) return pref;
+  const n = (navigator.language || 'de').slice(0, 2).toLowerCase();
+  return STR[n] ? n : 'de';
+}
+let lang = curLang();
+function t(k, v) {
+  let s = (STR[lang] && STR[lang][k]) || STR.de[k] || k;
+  if (v) for (const x in v) s = s.replace('{' + x + '}', v[x]);
+  return s;
+}
+
+const HFOV = 60, MAXR = 2000;
+let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
+let manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
 
 const R = 6371000, rad = Math.PI / 180;
 function geo(a, b) {
@@ -89,8 +151,30 @@ function geo(a, b) {
   const z = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dLon);
   return { d, brg: (Math.atan2(y, z) / rad + 360) % 360 };
 }
-const status = t => { $('status').textContent = t; };
-const fmtYear = y => y < 0 ? Math.abs(y) + ' v. Chr.' : String(y);
+const status = s => { $('status').textContent = s; };
+const fmtYear = y => y < 0 ? Math.abs(y) + ' ' + t('bc') : String(y);
+function yearText(s) {
+  if (s.year == null) return t('yearUnknown');
+  return t('year_' + s.yearKind) + ' ' + (s.yearApprox ? 'ca. ' : '') + fmtYear(s.year) + ' (' + t('src_' + s.yearSrc) + ')';
+}
+
+function applyStatic() {
+  document.documentElement.lang = lang;
+  $('hTitle').textContent = t('title');
+  $('hIntro').textContent = t('intro');
+  $('go').textContent = t('go');
+  $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
+  $('manualTxt').textContent = t('manual');
+  $('lblLang').textContent = t('language');
+  $('langSel').options[0].textContent = t('auto');
+  $('langSel').value = STR[pref] ? pref : 'auto';
+  $('sApple').textContent = t('routeApple');
+  $('sGoogle').textContent = t('routeGoogle');
+  $('sLink').textContent = t('more');
+  $('gear').setAttribute('aria-label', t('settings'));
+  $('close').setAttribute('aria-label', t('close'));
+  $('rad').setAttribute('aria-label', t('radius'));
+}
 
 async function start() {
   try {
@@ -102,32 +186,27 @@ async function start() {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     $('cam').srcObject = s;
   } catch (e) {
-    status('Kamera nicht verfügbar. Die Seite muss über https geöffnet werden und die Kamera erlaubt sein.');
+    status(t('noCam'));
   }
   $('start').hidden = true;
   $('ctl').hidden = false;
+  $('gear').hidden = false;
   window.addEventListener('deviceorientationabsolute', onOri, true);
   window.addEventListener('deviceorientation', onOri, true);
-  if (!navigator.geolocation) { status('Standort wird nicht unterstützt.'); return; }
-  status('Standort wird gesucht …');
+  if (!navigator.geolocation) { status(t('noGeo')); return; }
+  status(t('geoWait'));
   watchGeo(true);
   setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 3000);
   requestAnimationFrame(frame);
 }
 
-let geoId = null;
 function watchGeo(high) {
   if (geoId !== null) navigator.geolocation.clearWatch(geoId);
   geoId = navigator.geolocation.watchPosition(onPos, err => {
-    const framed = window.top !== window.self ? ' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.' : '';
-    if (err.code === 1) {
-      status('Standort blockiert (Code 1). Safari: Aa, Einstellungen für Website, Standort auf Erlauben. Außerdem Einstellungen, Datenschutz, Ortungsdienste, Safari-Websites.' + framed);
-    } else if (high) {
-      status('Genauer Standort nicht verfügbar (Code ' + err.code + '). Versuche ungefähren Standort …');
-      watchGeo(false);
-    } else {
-      status('Standort nicht ermittelbar (Code ' + err.code + '). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.' + framed);
-    }
+    const framed = window.top !== window.self ? t('geoFrame') : '';
+    if (err.code === 1) status(t('geo1') + framed);
+    else if (high) { status(t('geoRetry', { c: err.code })); watchGeo(false); }
+    else status(t('geoFail', { c: err.code }) + framed);
   }, { enableHighAccuracy: high, maximumAge: 10000, timeout: 20000 });
 }
 
@@ -147,42 +226,138 @@ function onPos(p) {
   if (!lastFetch || geo(lastFetch, pos).d > 150) load();
 }
 
+function claimYear(cl, prop) {
+  try {
+    const tm = cl[prop][0].mainsnak.datavalue.value.time;
+    const m = /^([+-])(\d+)-/.exec(tm);
+    if (m) return (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
+  } catch (e) {}
+  return null;
+}
+
 async function load() {
   lastFetch = { ...pos };
-  status('Sehenswürdigkeiten werden gesucht …');
+  const token = ++loadToken, myLang = lang;
+  status(t('searching'));
   try {
     const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
       + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + MAXR + '&ggslimit=20'
-      + '&prop=coordinates%7Cpageprops%7Cextracts&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=600&exlimit=max&colimit=max';
+      + '&prop=coordinates%7Cpageprops%7Cextracts&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=800&exlimit=max&colimit=max';
     const pages = Object.values(((await (await fetch(u)).json()).query || {}).pages || {}).filter(p => p.coordinates);
     const ids = pages.map(p => p.pageprops && p.pageprops.wikibase_item).filter(Boolean);
     let ent = {};
     if (ids.length) {
-      const w = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims%7Cdescriptions&languages=de&ids=' + ids.join('%7C');
+      const langs = [...new Set([myLang, 'de', 'en'])].join('%7C');
+      const w = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims%7Cdescriptions%7Clabels%7Csitelinks'
+        + '&sitefilter=dewiki%7Cenwiki%7Citwiki&languages=' + langs + '&ids=' + ids.join('%7C');
       ent = (await (await fetch(w)).json()).entities || {};
     }
-    const skip = /^(Gemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung)/;
+    const skip = /^(Gemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)/i;
     const list = [];
     for (const p of pages) {
-      const q = ent[p.pageprops && p.pageprops.wikibase_item] || {};
-      const desc = (q.descriptions && q.descriptions.de && q.descriptions.de.value) || '';
-      if (skip.test(desc)) continue;
-      let year = null;
-      try {
-        const t = q.claims.P571[0].mainsnak.datavalue.value.time;
-        const m = /^([+-])(\d+)-/.exec(t);
-        if (m) year = (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
-      } catch (e) {}
-      const c = { lat: p.coordinates[0].lat, lon: p.coordinates[0].lon };
-      const g = geo(pos, c);
-      list.push({ title: p.title, desc, year, text: p.extract || '', id: p.pageid, lat: c.lat, lon: c.lon, d: g.d, brg: g.brg });
+      const qid = p.pageprops && p.pageprops.wikibase_item;
+      const q = ent[qid] || {};
+      const lab = k => q.labels && q.labels[k] && q.labels[k].value;
+      const dsc = k => q.descriptions && q.descriptions[k] && q.descriptions[k].value;
+      const desc = dsc(myLang) || dsc('de') || dsc('en') || '';
+      if (skip.test(dsc('de') || desc)) continue;
+      let year = null, kind = null;
+      for (const [pr, k] of [['P571', 'built'], ['P1619', 'opened'], ['P1249', 'mentioned']]) {
+        const y = claimYear(q.claims || {}, pr);
+        if (y != null) { year = y; kind = k; break; }
+      }
+      const sl = q.sitelinks && q.sitelinks[myLang + 'wiki'];
+      const g = geo(pos, { lat: p.coordinates[0].lat, lon: p.coordinates[0].lon });
+      list.push({
+        title: myLang === 'de' ? p.title : (lab(myLang) || lab('de') || p.title),
+        desc, year, yearKind: kind, yearSrc: year != null ? 'wd' : null, yearApprox: false,
+        text: p.extract || '', textDe: p.extract || '', textLang: 'de',
+        localTitle: myLang !== 'de' && sl ? sl.title : null,
+        id: p.pageid, qid, lat: p.coordinates[0].lat, lon: p.coordinates[0].lon, d: g.d, brg: g.brg
+      });
     }
     list.sort((a, b) => a.d - b.d);
+    if (token !== loadToken) return;
     all = list;
     apply();
+    await enrich(list, myLang, token);
   } catch (e) {
-    status('Daten konnten nicht geladen werden. Internetverbindung prüfen.');
+    status(t('loadErr'));
   }
+}
+
+const Y = '(1[0-9]{3}|20[0-2][0-9])';
+const KW = '(?:erbaut|errichtet|gebaut|gegründet|fertiggestellt|geweiht)';
+const PATTERNS = [
+  [new RegExp('\\b' + Y + '\\b[^.]{0,40}?\\b' + KW, 'i'), 'built'],
+  [new RegExp('\\b' + KW + '\\b[^.]{0,60}?\\b' + Y + '\\b', 'i'), 'built'],
+  [new RegExp('\\b' + Y + '\\b[^.]{0,30}?erstmals[^.]{0,20}?erwähnt', 'i'), 'mentioned'],
+  [new RegExp('erstmals[^.]{0,40}?erwähnt[^.]{0,40}?\\b' + Y + '\\b', 'i'), 'mentioned']
+];
+function guessYear(text) {
+  for (const [re, kind] of PATTERNS) {
+    const m = re.exec(text || '');
+    if (m) return { y: parseInt(m[1], 10), kind };
+  }
+  return null;
+}
+
+async function enrich(list, myLang, token) {
+  const alive = () => token === loadToken && myLang === lang;
+  // 1. Beschreibung in der gewählten Sprache
+  if (myLang !== 'de') {
+    const withT = list.filter(s => s.localTitle);
+    if (withT.length) {
+      try {
+        const u = 'https://' + myLang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts&exintro=1&explaintext=1&exchars=800&exlimit=max&titles='
+          + encodeURIComponent(withT.map(s => s.localTitle).join('|'));
+        const q = (await (await fetch(u)).json()).query || {};
+        const norm = {}, red = {}, byTitle = {};
+        (q.normalized || []).forEach(n => { norm[n.from] = n.to; });
+        (q.redirects || []).forEach(r => { red[r.from] = r.to; });
+        Object.values(q.pages || {}).forEach(pg => { byTitle[pg.title] = pg; });
+        for (const s of withT) {
+          const k = norm[s.localTitle] || s.localTitle;
+          const pg = byTitle[red[k] || k];
+          if (pg && pg.extract) { s.text = pg.extract; s.textLang = myLang; }
+        }
+      } catch (e) {}
+    }
+  }
+  // 2. Baujahr aus OpenStreetMap (über die Wikidata-Verknüpfung)
+  const need = list.filter(s => s.year == null && s.qid);
+  if (need.length) {
+    try {
+      const oq = '[out:json][timeout:20];nwr["wikidata"~"^(' + need.map(s => s.qid).join('|') + ')$"];out tags;';
+      const els = (await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(oq))).json()).elements || [];
+      const m = {};
+      for (const e of els) {
+        const tg = e.tags || {}, d = tg.start_date || tg.construction_date;
+        if (d && tg.wikidata && !m[tg.wikidata]) m[tg.wikidata] = d;
+      }
+      for (const s of need) {
+        const d = m[s.qid], y = d && /(\d{4})/.exec(d);
+        if (!y) continue;
+        s.year = parseInt(y[1], 10); s.yearKind = 'built'; s.yearSrc = 'osm';
+        s.yearApprox = /^[~?]|before|after|circa/i.test(d);
+      }
+    } catch (e) {}
+  }
+  // 3. Jahreszahl aus dem Wikipedia-Text (unsicher, deshalb "ca.")
+  for (const s of list) {
+    if (s.year != null) continue;
+    const g = guessYear(s.textDe);
+    if (g) { s.year = g.y; s.yearKind = g.kind; s.yearSrc = 'text'; s.yearApprox = true; }
+  }
+  if (alive()) apply();
+}
+
+function apply() {
+  const vis = all.filter(x => x.d <= radius);
+  build(vis.slice(0, 12));
+  buildList(vis);
+  const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
+  status(vis.length ? t('found', { n: vis.length, r }) : t('none', { r }));
 }
 
 function build(list) {
@@ -191,10 +366,9 @@ function build(list) {
     const el = document.createElement('button');
     el.className = 'tag'; el.hidden = true;
     const b = document.createElement('b'); b.textContent = s.title;
-    const d = document.createElement('small'); d.textContent = s.desc || 'Sehenswürdigkeit';
-    const y = document.createElement('small'); y.className = 'year';
-    y.textContent = s.year != null ? 'Baujahr ' + fmtYear(s.year) : 'Baujahr unbekannt';
-    const m = document.createElement('small'); m.textContent = Math.round(s.d) + ' m entfernt';
+    const d = document.createElement('small'); d.textContent = s.desc || t('sight');
+    const y = document.createElement('small'); y.className = 'year'; y.textContent = yearText(s);
+    const m = document.createElement('small'); m.textContent = t('away', { n: Math.round(s.d) });
     el.append(b, d, y, m);
     el.onclick = () => openSheet(s);
     $('overlay').append(el);
@@ -202,14 +376,6 @@ function build(list) {
   });
 }
 
-let all = [], rows = [], radius = 1000, mode = 'cam';
-function apply() {
-  const vis = all.filter(x => x.d <= radius);
-  build(vis.slice(0, 12));
-  buildList(vis);
-  const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
-  status(vis.length ? vis.length + ' Sehenswürdigkeiten im Umkreis von ' + r + '.' : 'Keine Sehenswürdigkeiten im Umkreis von ' + r + '. Radius vergrößern.');
-}
 function buildList(vis) {
   $('list').replaceChildren();
   rows = vis.map(x => {
@@ -217,8 +383,7 @@ function buildList(vis) {
     const ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '↑';
     const tx = document.createElement('span');
     const b = document.createElement('b'); b.textContent = x.title;
-    const m = document.createElement('small');
-    m.textContent = (x.year != null ? 'Baujahr ' + fmtYear(x.year) : 'Baujahr unbekannt') + ', ' + Math.round(x.d) + ' m';
+    const m = document.createElement('small'); m.textContent = yearText(x) + ', ' + t('away', { n: Math.round(x.d) });
     tx.append(b, m); el.append(ar, tx);
     el.onclick = () => openSheet(x);
     $('list').append(el);
@@ -228,31 +393,35 @@ function buildList(vis) {
 
 function frame() {
   if (heading !== null) {
-    for (const t of tags) {
-      const rel = ((t.s.brg - heading + 540) % 360) - 180;
+    for (const tg of tags) {
+      const rel = ((tg.s.brg - heading + 540) % 360) - 180;
       const on = Math.abs(rel) < HFOV / 2;
-      t.el.hidden = !on;
+      tg.el.hidden = !on;
       if (on) {
-        t.el.style.left = (50 + rel / HFOV * 100) + '%';
-        t.el.style.top = (32 + t.row * 13 + pitch * 2.2) + '%';
+        tg.el.style.left = (50 + rel / HFOV * 100) + '%';
+        tg.el.style.top = (32 + tg.row * 13 + pitch * 2.2) + '%';
       }
     }
-  }
-  if (heading !== null && mode === 'list') {
-    for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading) + 'deg)';
+    if (mode === 'list') for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading) + 'deg)';
   }
   requestAnimationFrame(frame);
 }
 
 function openSheet(s) {
   $('sTitle').textContent = s.title;
-  $('sMeta').textContent = (s.year != null ? 'Baujahr ' + fmtYear(s.year) : 'Baujahr unbekannt') + ', ' + Math.round(s.d) + ' m entfernt';
-  $('sText').textContent = s.text || s.desc || 'Keine weitere Beschreibung vorhanden.';
-  $('sLink').href = 'https://de.wikipedia.org/?curid=' + s.id;
+  $('sMeta').textContent = yearText(s) + ', ' + t('away', { n: Math.round(s.d) });
+  $('sText').textContent = s.text || s.desc || t('noText');
+  const fb = s.text && lang !== 'de' && s.textLang === 'de';
+  $('sNote').textContent = fb ? t('fallbackNote') : '';
+  $('sNote').hidden = !fb;
+  $('sLink').href = s.localTitle
+    ? 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(s.localTitle.replace(/ /g, '_'))
+    : 'https://de.wikipedia.org/?curid=' + s.id;
   $('sApple').href = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w';
   $('sGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lon + '&travelmode=walking';
   $('sheet').hidden = false;
 }
+
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('go').onclick = start;
 $('rad').onchange = e => { radius = +e.target.value; apply(); };
@@ -260,8 +429,18 @@ $('modeBtn').onclick = () => {
   mode = mode === 'cam' ? 'list' : 'cam';
   $('list').hidden = mode === 'cam';
   $('overlay').hidden = mode === 'list';
-  $('modeBtn').textContent = mode === 'cam' ? 'Liste aller Orte' : 'Zurück zur Kamera';
+  $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
 };
+$('gear').onclick = () => { $('settings').hidden = !$('settings').hidden; };
+$('langSel').onchange = e => {
+  pref = e.target.value;
+  try { localStorage.setItem('lang', pref); } catch (err) {}
+  lang = curLang();
+  $('settings').hidden = true;
+  applyStatic();
+  if (pos) load();
+};
+applyStatic();
 </script>
 </body>
 </html>
