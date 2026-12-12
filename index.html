@@ -37,6 +37,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);padding:0;cursor:pointer}
 #gear svg{position:absolute;top:0;left:0;right:0;bottom:0;margin:auto;width:40px;height:40px}
 #settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
+#settings small{font-size:12px;color:var(--muted)}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
 .row b{display:block;font-size:15px;line-height:1.25}
@@ -57,6 +58,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <option value="en">English</option>
     <option value="it">Italiano</option>
   </select>
+  <small id="ver">Version 6</small>
 </div>
 
 <div id="start">
@@ -324,16 +326,29 @@ function guessYear(text) {
   return null;
 }
 
+function fetchT(u, ms) {
+  const c = new AbortController();
+  const id = setTimeout(() => c.abort(), ms);
+  return fetch(u, { signal: c.signal }).finally(() => clearTimeout(id));
+}
+
 async function enrich(list, myLang, token) {
   const alive = () => token === loadToken && myLang === lang;
-  // 1. Beschreibung in der gewählten Sprache
+  // 1. Jahreszahl aus dem Wikipedia-Text (sofort, ohne Netz; unsicher, deshalb "ca.")
+  for (const s of list) {
+    if (s.year != null) continue;
+    const g = guessYear(s.textDe);
+    if (g) { s.year = g.y; s.yearKind = g.kind; s.yearSrc = 'text'; s.yearApprox = true; }
+  }
+  if (alive()) apply();
+  // 2. Beschreibung in der gewählten Sprache
   if (myLang !== 'de') {
     const withT = list.filter(s => s.localTitle);
     if (withT.length) {
       try {
         const u = 'https://' + myLang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts&exintro=1&explaintext=1&exchars=800&exlimit=max&titles='
           + encodeURIComponent(withT.map(s => s.localTitle).join('|'));
-        const q = (await (await fetch(u)).json()).query || {};
+        const q = (await (await fetchT(u, 10000)).json()).query || {};
         const norm = {}, red = {}, byTitle = {};
         (q.normalized || []).forEach(n => { norm[n.from] = n.to; });
         (q.redirects || []).forEach(r => { red[r.from] = r.to; });
@@ -344,14 +359,15 @@ async function enrich(list, myLang, token) {
           if (pg && pg.extract) { s.text = pg.extract; s.textLang = myLang; }
         }
       } catch (e) {}
+      if (alive()) apply();
     }
   }
-  // 2. Baujahr aus OpenStreetMap (über die Wikidata-Verknüpfung)
-  const need = list.filter(s => s.year == null && s.qid);
+  // 3. Baujahr aus OpenStreetMap (über die Wikidata-Verknüpfung), ersetzt die Textschätzung
+  const need = list.filter(s => s.yearSrc !== 'wd' && s.qid);
   if (need.length) {
     try {
       const oq = '[out:json][timeout:20];nwr["wikidata"~"^(' + need.map(s => s.qid).join('|') + ')$"];out tags;';
-      const els = (await (await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(oq))).json()).elements || [];
+      const els = (await (await fetchT('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(oq), 10000)).json()).elements || [];
       const m = {};
       for (const e of els) {
         const tg = e.tags || {}, d = tg.start_date || tg.construction_date;
@@ -364,14 +380,8 @@ async function enrich(list, myLang, token) {
         s.yearApprox = /^[~?]|before|after|circa/i.test(d);
       }
     } catch (e) {}
+    if (alive()) apply();
   }
-  // 3. Jahreszahl aus dem Wikipedia-Text (unsicher, deshalb "ca.")
-  for (const s of list) {
-    if (s.year != null) continue;
-    const g = guessYear(s.textDe);
-    if (g) { s.year = g.y; s.yearKind = g.kind; s.yearSrc = 'text'; s.yearApprox = true; }
-  }
-  if (alive()) apply();
 }
 
 function apply() {
