@@ -21,14 +21,22 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #start p{margin:0;color:var(--muted);max-width:34ch}
 button.primary{align-self:flex-start;background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:13px 22px;font:600 16px system-ui,sans-serif;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#sheet{position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:var(--ink);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
+#sheet{z-index:10;position:fixed;left:0;right:0;bottom:0;max-height:58vh;overflow:auto;background:var(--ink);border-top:1px solid rgba(255,255,255,.2);border-radius:16px 16px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
 #sheet h2{margin:0 36px 2px 0;font-size:20px;line-height:1.2}
 #sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
 #sheet p{margin:8px 0;max-width:60ch}
 #sheet a{color:var(--accent)}
 #close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);font-size:20px;cursor:pointer}
-#manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
+#manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
 #manual input{width:100%}
+#sheet p a{display:inline-block;padding:6px 0}
+#ctl{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:space-between;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#ctl button,#ctl select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
+#list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 56px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
+.row b{display:block;font-size:15px;line-height:1.25}
+.row small{display:block;font-size:13px;color:var(--muted)}
+.arrow{flex:none;width:30px;text-align:center;font-size:24px;line-height:1;color:var(--accent)}
 </style>
 </head>
 <body>
@@ -42,6 +50,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button class="primary" id="go">Kamera starten</button>
 </div>
 
+<div id="list" hidden></div>
+<div id="ctl" hidden>
+  <button id="modeBtn">Liste aller Orte</button>
+  <select id="rad" aria-label="Radius">
+    <option value="300">300 m</option><option value="500">500 m</option>
+    <option value="1000" selected>1 km</option><option value="2000">2 km</option>
+  </select>
+</div>
+
 <div id="manual" hidden>
   Kein Kompass erkannt. Blickrichtung manuell einstellen:
   <input id="slider" type="range" min="0" max="359" value="0">
@@ -52,13 +69,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <h2 id="sTitle"></h2>
   <div class="meta" id="sMeta"></div>
   <p id="sText"></p>
-  <a id="sLink" target="_blank" rel="noopener">Mehr auf Wikipedia</a>
+  <p><a id="sApple" target="_blank" rel="noopener">Route in Apple Karten</a><br>
+  <a id="sGoogle" target="_blank" rel="noopener">Route in Google Maps</a><br>
+  <a id="sLink" target="_blank" rel="noopener">Mehr auf Wikipedia</a></p>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const HFOV = 60;          // grobes horizontales Sichtfeld der Kamera in Grad
-const RADIUS = 1500;      // Suchradius in Metern
+const MAXR = 2000;       // geladener Maximalradius in Metern
 let pos = null, heading = null, pitch = 0, tags = [], lastFetch = null, manual = false;
 
 const R = 6371000, rad = Math.PI / 180;
@@ -86,6 +105,7 @@ async function start() {
     status('Kamera nicht verfügbar. Die Seite muss über https geöffnet werden und die Kamera erlaubt sein.');
   }
   $('start').hidden = true;
+  $('ctl').hidden = false;
   window.addEventListener('deviceorientationabsolute', onOri, true);
   window.addEventListener('deviceorientation', onOri, true);
   if (!navigator.geolocation) { status('Standort wird nicht unterstützt.'); return; }
@@ -132,7 +152,7 @@ async function load() {
   status('Sehenswürdigkeiten werden gesucht …');
   try {
     const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
-      + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + RADIUS + '&ggslimit=20'
+      + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + MAXR + '&ggslimit=20'
       + '&prop=coordinates%7Cpageprops%7Cextracts&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=600&exlimit=max&colimit=max';
     const pages = Object.values(((await (await fetch(u)).json()).query || {}).pages || {}).filter(p => p.coordinates);
     const ids = pages.map(p => p.pageprops && p.pageprops.wikibase_item).filter(Boolean);
@@ -155,12 +175,11 @@ async function load() {
       } catch (e) {}
       const c = { lat: p.coordinates[0].lat, lon: p.coordinates[0].lon };
       const g = geo(pos, c);
-      list.push({ title: p.title, desc, year, text: p.extract || '', id: p.pageid, d: g.d, brg: g.brg });
+      list.push({ title: p.title, desc, year, text: p.extract || '', id: p.pageid, lat: c.lat, lon: c.lon, d: g.d, brg: g.brg });
     }
     list.sort((a, b) => a.d - b.d);
-    build(list.slice(0, 12));
-    status(list.length ? list.length + ' Sehenswürdigkeiten im Umkreis von ' + (RADIUS / 1000) + ' km. Blick umher schweifen lassen.'
-                       : 'Keine Sehenswürdigkeiten in der Nähe gefunden.');
+    all = list;
+    apply();
   } catch (e) {
     status('Daten konnten nicht geladen werden. Internetverbindung prüfen.');
   }
@@ -183,6 +202,30 @@ function build(list) {
   });
 }
 
+let all = [], rows = [], radius = 1000, mode = 'cam';
+function apply() {
+  const vis = all.filter(x => x.d <= radius);
+  build(vis.slice(0, 12));
+  buildList(vis);
+  const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
+  status(vis.length ? vis.length + ' Sehenswürdigkeiten im Umkreis von ' + r + '.' : 'Keine Sehenswürdigkeiten im Umkreis von ' + r + '. Radius vergrößern.');
+}
+function buildList(vis) {
+  $('list').replaceChildren();
+  rows = vis.map(x => {
+    const el = document.createElement('button'); el.className = 'row';
+    const ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '↑';
+    const tx = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = x.title;
+    const m = document.createElement('small');
+    m.textContent = (x.year != null ? 'Baujahr ' + fmtYear(x.year) : 'Baujahr unbekannt') + ', ' + Math.round(x.d) + ' m';
+    tx.append(b, m); el.append(ar, tx);
+    el.onclick = () => openSheet(x);
+    $('list').append(el);
+    return { s: x, ar };
+  });
+}
+
 function frame() {
   if (heading !== null) {
     for (const t of tags) {
@@ -195,6 +238,9 @@ function frame() {
       }
     }
   }
+  if (heading !== null && mode === 'list') {
+    for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading) + 'deg)';
+  }
   requestAnimationFrame(frame);
 }
 
@@ -203,10 +249,19 @@ function openSheet(s) {
   $('sMeta').textContent = (s.year != null ? 'Baujahr ' + fmtYear(s.year) : 'Baujahr unbekannt') + ', ' + Math.round(s.d) + ' m entfernt';
   $('sText').textContent = s.text || s.desc || 'Keine weitere Beschreibung vorhanden.';
   $('sLink').href = 'https://de.wikipedia.org/?curid=' + s.id;
+  $('sApple').href = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w';
+  $('sGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lon + '&travelmode=walking';
   $('sheet').hidden = false;
 }
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('go').onclick = start;
+$('rad').onchange = e => { radius = +e.target.value; apply(); };
+$('modeBtn').onclick = () => {
+  mode = mode === 'cam' ? 'list' : 'cam';
+  $('list').hidden = mode === 'cam';
+  $('overlay').hidden = mode === 'list';
+  $('modeBtn').textContent = mode === 'cam' ? 'Liste aller Orte' : 'Zurück zur Kamera';
+};
 </script>
 </body>
 </html>
