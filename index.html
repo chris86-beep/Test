@@ -32,7 +32,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #manual input{width:100%}
 #ctl{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:space-between;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
 #ctl button,#ctl select,#settings select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
-#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);font-size:36px;line-height:1;padding:0;cursor:pointer}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 #settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
@@ -45,7 +45,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 <video id="cam" autoplay playsinline muted></video>
 <div id="overlay"></div>
 <div id="status"></div>
-<button id="gear" hidden>⚙︎</button>
+<button id="gear" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="38" height="38" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M -2.57 -8.42 L -2.00 -11.33 L 2.00 -11.33 L 2.57 -8.42 A 8.8 8.8 0 0 1 4.13 -7.77 L 6.60 -9.42 L 9.42 -6.60 L 7.77 -4.13 A 8.8 8.8 0 0 1 8.42 -2.57 L 11.33 -2.00 L 11.33 2.00 L 8.42 2.57 A 8.8 8.8 0 0 1 7.77 4.13 L 9.42 6.60 L 6.60 9.42 L 4.13 7.77 A 8.8 8.8 0 0 1 2.57 8.42 L 2.00 11.33 L -2.00 11.33 L -2.57 8.42 A 8.8 8.8 0 0 1 -4.13 7.77 L -6.60 9.42 L -9.42 6.60 L -7.77 4.13 A 8.8 8.8 0 0 1 -8.42 2.57 L -11.33 2.00 L -11.33 -2.00 L -8.42 -2.57 A 8.8 8.8 0 0 1 -7.77 -4.13 L -9.42 -6.60 L -6.60 -9.42 L -4.13 -7.77 A 8.8 8.8 0 0 1 -2.57 -8.42 Z M 3.8 0 A 3.8 3.8 0 1 0 -3.8 0 A 3.8 3.8 0 1 0 3.8 0 Z"/></svg></button>
 <div id="settings" hidden>
   <label for="langSel" id="lblLang"></label>
   <select id="langSel">
@@ -269,7 +269,7 @@ async function load() {
         + '&sitefilter=dewiki%7Cenwiki%7Citwiki&languages=' + langs + '&ids=' + ids.join('%7C');
       ent = (await getJson(w, 1).catch(() => ({}))).entities || {};
     }
-    const skip = /^(Gemeinde|Marktgemeinde|Landgemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)(?![\p{L}])/iu;
+    const skip = /^(ehemalige[rs]? (?:Gemeinde|Ortsteil|Stadtteil|Stadt|Dorf|Siedlung)|former (?:municipality|village|district)|Gemeindeteil|Weiler|Einöde|Siedlung|Kirchdorf|Pfarrdorf|Stadtviertel|Bauerschaft|hamlet|locality|Gemeinde|Marktgemeinde|Landgemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)(?![\p{L}])/iu;
     const list = [];
     for (const p of pages) {
       const qid = p.pageprops && p.pageprops.wikibase_item;
