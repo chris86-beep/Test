@@ -26,13 +26,16 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
 #sheet p{margin:8px 0;max-width:60ch}
 #sheet .note{font-size:13px;color:var(--muted)}
+#sheet .note a{padding:0;color:var(--muted)}
+#sheet img{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:10px;margin:8px 0 4px;background:#1c232d}
 #sheet a{color:var(--accent);display:inline-block;padding:6px 0}
 #close{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--text);font-size:20px;cursor:pointer}
 #manual{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(16,21,28,.85);padding:10px 14px;border-radius:10px;font-size:13px}
 #manual input{width:100%}
 #ctl{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:space-between;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
 #ctl button,#ctl select,#settings select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
-#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);padding:0;cursor:pointer}
+#gear svg{position:absolute;top:0;left:0;right:0;bottom:0;margin:auto;width:40px;height:40px}
 #settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted)}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
@@ -80,6 +83,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <button id="close">×</button>
   <h2 id="sTitle"></h2>
   <div class="meta" id="sMeta"></div>
+  <img id="sImg" alt="" hidden>
+  <p class="note" id="sImgCap" hidden><a id="sImgSrc" target="_blank" rel="noopener"></a></p>
   <p id="sText"></p>
   <p class="note" id="sNote" hidden></p>
   <p><a id="sApple" target="_blank" rel="noopener"></a><br>
@@ -97,7 +102,7 @@ const STR = {
   geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
   geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
   found:'{n} Sehenswürdigkeiten im Umkreis von {r}.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
-  raw:'(Wikipedia lieferte {a} Treffer, {b} passend.)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia lieferte {a} Treffer, {b} passend.)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
   routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
  en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
@@ -108,7 +113,7 @@ const STR = {
   geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
   geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
   found:'{n} sights within {r}.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
-  raw:'(Wikipedia returned {a} results, {b} matching.)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia returned {a} results, {b} matching.)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
   routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
  it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
@@ -119,7 +124,7 @@ const STR = {
   geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
   geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
   found:'{n} luoghi di interesse nel raggio di {r}.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
-  raw:'(Wikipedia ha restituito {a} risultati, {b} idonei.)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia ha restituito {a} risultati, {b} idonei.)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
   routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
 };
@@ -253,7 +258,7 @@ async function load() {
   try {
     const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
       + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + MAXR + '&ggslimit=20'
-      + '&prop=coordinates%7Cpageprops%7Cextracts&ppprop=wikibase_item&exintro=1&explaintext=1&exchars=800&exlimit=max&colimit=max';
+      + '&prop=coordinates%7Cpageprops%7Cextracts%7Cpageimages&ppprop=wikibase_item&piprop=thumbnail%7Cname&pithumbsize=640&pilimit=max&exintro=1&explaintext=1&exchars=800&exlimit=max&colimit=max';
     let pages = [];
     for (let a = 0; a < 2 && !pages.length; a++) {
       const j = await getJson(u, 2);
@@ -269,7 +274,7 @@ async function load() {
         + '&sitefilter=dewiki%7Cenwiki%7Citwiki&languages=' + langs + '&ids=' + ids.join('%7C');
       ent = (await getJson(w, 1).catch(() => ({}))).entities || {};
     }
-    const skip = /^(ehemalige[rs]? (?:Gemeinde|Ortsteil|Stadtteil|Stadt|Dorf|Siedlung)|former (?:municipality|village|district)|Gemeindeteil|Weiler|Einöde|Siedlung|Kirchdorf|Pfarrdorf|Stadtviertel|Bauerschaft|hamlet|locality|Gemeinde|Marktgemeinde|Landgemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)(?![\p{L}])/iu;
+    const skip = /^(ehemalige[rs]? (?:Gemeinde|Ortsteil|Stadtteil|Stadt|Dorf|Siedlung)|former (?:municipality|village|district)|Gemeindeteil|Weiler|Einöde|Siedlung|Kirchdorf|Pfarrdorf|Stadtviertel|Bauerschaft|hamlet|locality|Stadtgemeinde|Gemeinde|Marktgemeinde|Landgemeinde|Stadt|Ortsteil|Dorf|Landkreis|Stadtteil|Markt|Ortschaft|Ortsgemeinde|Kreisstadt|Große Kreisstadt|Gemarkung|municipality|town|village|city|district|borough|comune)(?![\p{L}])/iu;
     const list = [];
     for (const p of pages) {
       const qid = p.pageprops && p.pageprops.wikibase_item;
@@ -290,7 +295,7 @@ async function load() {
         desc, year, yearKind: kind, yearSrc: year != null ? 'wd' : null, yearApprox: false,
         text: p.extract || '', textDe: p.extract || '', textLang: 'de',
         localTitle: myLang !== 'de' && sl ? sl.title : null,
-        id: p.pageid, qid, lat: p.coordinates[0].lat, lon: p.coordinates[0].lon, d: g.d, brg: g.brg
+        id: p.pageid, img: p.thumbnail ? p.thumbnail.source : null, imgName: p.pageimage || null, qid, lat: p.coordinates[0].lat, lon: p.coordinates[0].lon, d: g.d, brg: g.brg
       });
     }
     list.sort((a, b) => a.d - b.d);
@@ -427,6 +432,14 @@ function frame() {
 function openSheet(s) {
   $('sTitle').textContent = s.title;
   $('sMeta').textContent = yearText(s) + ', ' + t('away', { n: Math.round(s.d) });
+  const im = $('sImg');
+  if (s.img) {
+    im.onerror = () => { im.hidden = true; $('sImgCap').hidden = true; };
+    im.src = s.img; im.alt = s.title; im.hidden = false;
+    $('sImgSrc').textContent = t('photo');
+    $('sImgSrc').href = s.imgName ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(s.imgName) : s.img;
+    $('sImgCap').hidden = false;
+  } else { im.hidden = true; im.removeAttribute('src'); $('sImgCap').hidden = true; }
   $('sText').textContent = s.text || s.desc || t('noText');
   const fb = s.text && lang !== 'de' && s.textLang === 'de';
   $('sNote').textContent = fb ? t('fallbackNote') : '';
