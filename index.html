@@ -89,7 +89,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 16</small>
+  <small id="ver">Version 17</small>
 </div>
 
 <div id="start">
@@ -257,17 +257,50 @@ function watchGeo(high) {
   }, { enableHighAccuracy: high, maximumAge: 2000, timeout: 20000 });
 }
 
+// Android: Blickrichtung der Rückkamera aus allen drei Winkeln berechnen. Die Winkel alpha/gamma allein
+// springen, sobald das Handy aufrecht gehalten wird (beta nahe 90 Grad), die berechnete Richtung bleibt stabil.
+function compassFromEuler(a, b, g) {
+  const r = Math.PI / 180, x = b * r, y = g * r, z = a * r;
+  const cY = Math.cos(y), cZ = Math.cos(z), sX = Math.sin(x), sY = Math.sin(y), sZ = Math.sin(z);
+  const Vx = -cZ * sY - sZ * sX * cY, Vy = -sZ * sY + cZ * sX * cY;
+  if (Math.hypot(Vx, Vy) < 0.15) return null;   // Kamera zeigt fast senkrecht nach oben/unten
+  return (Math.atan2(Vx, Vy) / r + 360) % 360;
+}
+function elevFromEuler(b, g) {
+  const r = Math.PI / 180;
+  return Math.asin(Math.max(-1, Math.min(1, -Math.cos(b * r) * Math.cos(g * r)))) / r;
+}
+
+let androidAbs = false, compassSrc = '';
+function setPitch(p) {
+  if (p === null || !isFinite(p)) return;
+  const dp = p - pitch;
+  if (Math.abs(dp) > 1) pitch += dp * 0.12;
+}
+
 function onOri(e) {
-  let h = null;
+  let h = null, src = null;
   if (e.webkitCompassHeading != null) {
     if (e.webkitCompassAccuracy != null && e.webkitCompassAccuracy < 0) return;
-    h = e.webkitCompassHeading;
-  } else if (e.absolute || e.type === 'deviceorientationabsolute') { if (e.alpha != null) h = (360 - e.alpha) % 360; }
-  if (e.beta != null && isFinite(e.beta)) { const dp = (e.beta - 90) - pitch; if (Math.abs(dp) > 1) pitch += dp * 0.12; }
+    h = e.webkitCompassHeading; src = 'iOS';
+    if (e.beta != null && isFinite(e.beta)) setPitch(e.beta - 90);
+  } else if ((e.absolute || e.type === 'deviceorientationabsolute') && e.alpha != null && e.beta != null && e.gamma != null) {
+    androidAbs = true; src = 'Android';
+    h = compassFromEuler(e.alpha, e.beta, e.gamma);
+    setPitch(elevFromEuler(e.beta, e.gamma));
+  } else {
+    if (!androidAbs && e.beta != null && isFinite(e.beta)) setPitch(e.beta - 90);
+    return;
+  }
   if (h === null || !isFinite(h) || h < 0 || h > 360) return;
+  compassSrc = src;
   if (manual) { manual = false; $('manual').hidden = true; heading = h; return; }
-  if (heading === null || !isFinite(heading)) heading = h;
-  else { const d = ((h - heading + 540) % 360) - 180; if (Math.abs(d) > 0.8) heading = (heading + d * 0.18 + 360) % 360; }
+  if (heading === null || !isFinite(heading)) { heading = h; return; }
+  const d = ((h - heading + 540) % 360) - 180;
+  if (src === 'Android') {
+    // stärker glätten bei kleinen Schwankungen, schnell folgen bei großen Drehungen
+    if (Math.abs(d) > 0.4) heading = (heading + d * Math.min(0.5, Math.max(0.08, Math.abs(d) / 30)) + 360) % 360;
+  } else if (Math.abs(d) > 0.8) heading = (heading + d * 0.18 + 360) % 360;
 }
 $('slider').oninput = e => { heading = +e.target.value; };
 
@@ -677,7 +710,7 @@ function frame() {
     diagT = Date.now();
     const n = tags.filter(x => !x.el.hidden).length;
     $('diag').textContent = t('diag', { h: heading === null ? '–' : Math.round(heading), p: Math.round(pitch), n, m: tags.length })
-      + (manual ? ', ' + t('manualOn') : '') + (lastErr ? ', Fehler: ' + lastErr : '');
+      + (compassSrc ? ', ' + compassSrc : '') + (manual ? ', ' + t('manualOn') : '') + (lastErr ? ', Fehler: ' + lastErr : '');
   }
   requestAnimationFrame(frame);
 }
