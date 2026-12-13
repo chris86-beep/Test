@@ -56,6 +56,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:16px;left:16px;width:auto;max-width:420px;margin-left:auto;isolation:isolate;transform:translateZ(0);-webkit-mask-image:-webkit-radial-gradient(white,black);box-sizing:border-box;overscroll-behavior:contain;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted);max-height:calc(100vh - 140px);max-height:calc(100dvh - 150px);overflow:auto}
 #scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.55);display:none}
 #settings:not([hidden]) + #scrim{display:block}
+#saveDef{display:block;width:100%;margin-top:14px;background:var(--accent);color:#10151c;border:0;border-radius:10px;padding:11px 14px;font:700 16px system-ui,sans-serif;min-height:44px}
+#saveHint{display:block;color:var(--muted);font-size:13px;margin:6px 0 10px}
 #diag{display:block;min-height:7em;word-break:break-word}
 #settings small{font-size:12px;color:var(--muted)}
 #cats{border:0;padding:0;margin:6px 0 0;display:grid;gap:2px}
@@ -104,8 +106,10 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
       <button id="calReset"></button>
     </div>
   </details>
+  <button type="button" id="saveDef"></button>
+  <small id="saveHint"></small>
   <small id="diag"></small>
-  <small id="ver">Version 34</small>
+  <small id="ver">Version 35</small>
 </div>
 <div id="scrim"></div>
 
@@ -150,7 +154,7 @@ const STR = {
   geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
   geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
   found:'{n} Sehenswürdigkeiten im Umkreis von {r}. Label antippen für Details.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
-  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',cat_shop:'Cafés & Läden',openNow:'Geöffnet',closedNow:'Geschlossen',until:'bis {t}',opensAt:'öffnet {t}',opensDay:'öffnet {d} {t}',hoursTitle:'Öffnungszeiten',hoursClosed:'geschlossen',hoursNote:'Zeiten laut OpenStreetMap, ohne Gewähr (Feiertage nicht berücksichtigt).',offlineKept:'Kein Netz: zeige gespeicherte Daten.',grpSights:'Sehenswürdigkeiten',grpExtra:'Zusätzlich anzeigen',choose:'Auswählen',showAll:'Alles anzeigen',onlySights:'Nur Sehenswürdigkeiten',shopGeneric:'Laden',one_church:'Kirche',one_castle:'Burg / Schloss',one_museum:'Museum',one_monument:'Denkmal',one_building:'Bauwerk',one_water:'Gewässer',one_other:'Sehenswürdigkeit',compassBtn:'Kompass erlauben',compassDenied:'Safari hat den Kompass gesperrt. Bitte den Tab ganz schließen (oder Safari beenden), die Seite neu öffnen und beim Start „Erlauben“ tippen. Bis dahin funktioniert die „Liste aller Orte“.',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'kein Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',cat_shop:'Cafés & Läden',openNow:'Geöffnet',closedNow:'Geschlossen',until:'bis {t}',opensAt:'öffnet {t}',opensDay:'öffnet {d} {t}',hoursTitle:'Öffnungszeiten',hoursClosed:'geschlossen',hoursNote:'Zeiten laut OpenStreetMap, ohne Gewähr (Feiertage nicht berücksichtigt).',offlineKept:'Kein Netz: zeige gespeicherte Daten.',grpSights:'Sehenswürdigkeiten',grpExtra:'Zusätzlich anzeigen',choose:'Auswählen',showAll:'Alles anzeigen',onlySights:'Nur Sehenswürdigkeiten',showAllCb:'Alles anzeigen',saveDef:'Als Standard speichern',saved:'Gespeichert',saveFail:'Speichern nicht möglich',saveHint:'Sprache, Kategorien, Umkreis und Kalibrierung gelten dann auch nach dem Schließen und neu Öffnen.',shopGeneric:'Laden',one_church:'Kirche',one_castle:'Burg / Schloss',one_museum:'Museum',one_monument:'Denkmal',one_building:'Bauwerk',one_water:'Gewässer',one_other:'Sehenswürdigkeit',compassBtn:'Kompass erlauben',compassDenied:'Safari hat den Kompass gesperrt. Bitte den Tab ganz schließen (oder Safari beenden), die Seite neu öffnen und beim Start „Erlauben“ tippen. Bis dahin funktioniert die „Liste aller Orte“.',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'kein Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
   routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
  en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
@@ -161,7 +165,7 @@ const STR = {
   geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
   geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
   found:'{n} sights within {r}. Tap a label for details.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
-  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',cat_shop:'Cafés & shops',openNow:'Open',closedNow:'Closed',until:'until {t}',opensAt:'opens {t}',opensDay:'opens {d} {t}',hoursTitle:'Opening hours',hoursClosed:'closed',hoursNote:'Hours from OpenStreetMap, no guarantee (public holidays not considered).',offlineKept:'No connection: showing saved data.',grpSights:'Sights',grpExtra:'Also show',choose:'Choose',showAll:'Show everything',onlySights:'Sights only',shopGeneric:'Shop',one_church:'Church',one_castle:'Castle / palace',one_museum:'Museum',one_monument:'Monument',one_building:'Building',one_water:'Body of water',one_other:'Sight',compassBtn:'Allow compass',compassDenied:'Safari has blocked the compass. Please close the tab completely (or quit Safari), open the page again and tap “Allow” at start. Until then, “List all places” works.',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'no compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',cat_shop:'Cafés & shops',openNow:'Open',closedNow:'Closed',until:'until {t}',opensAt:'opens {t}',opensDay:'opens {d} {t}',hoursTitle:'Opening hours',hoursClosed:'closed',hoursNote:'Hours from OpenStreetMap, no guarantee (public holidays not considered).',offlineKept:'No connection: showing saved data.',grpSights:'Sights',grpExtra:'Also show',choose:'Choose',showAll:'Show everything',onlySights:'Sights only',showAllCb:'Show everything',saveDef:'Save as default',saved:'Saved',saveFail:'Could not save',saveHint:'Language, categories, radius and calibration will then also apply after closing and reopening.',shopGeneric:'Shop',one_church:'Church',one_castle:'Castle / palace',one_museum:'Museum',one_monument:'Monument',one_building:'Building',one_water:'Body of water',one_other:'Sight',compassBtn:'Allow compass',compassDenied:'Safari has blocked the compass. Please close the tab completely (or quit Safari), open the page again and tap “Allow” at start. Until then, “List all places” works.',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'no compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
   routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
  it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
@@ -172,13 +176,17 @@ const STR = {
   geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
   geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
   found:'{n} luoghi di interesse nel raggio di {r}. Tocca un’etichetta per i dettagli.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
-  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',cat_shop:'Caffè e negozi',openNow:'Aperto',closedNow:'Chiuso',until:'fino alle {t}',opensAt:'apre alle {t}',opensDay:'apre {d} alle {t}',hoursTitle:'Orari di apertura',hoursClosed:'chiuso',hoursNote:'Orari da OpenStreetMap, senza garanzia (festivi non considerati).',offlineKept:'Nessuna rete: dati salvati.',grpSights:'Luoghi di interesse',grpExtra:'Mostra anche',choose:'Scegli',showAll:'Mostra tutto',onlySights:'Solo luoghi di interesse',shopGeneric:'Negozio',one_church:'Chiesa',one_castle:'Castello / palazzo',one_museum:'Museo',one_monument:'Monumento',one_building:'Edificio',one_water:'Corso d’acqua',one_other:'Luogo di interesse',compassBtn:'Consenti bussola',compassDenied:'Safari ha bloccato la bussola. Chiudi del tutto la scheda (o Safari), riapri la pagina e tocca “Consenti” all’avvio. Nel frattempo funziona l’“Elenco dei luoghi”.',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'nessuna bussola',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',cat_shop:'Caffè e negozi',openNow:'Aperto',closedNow:'Chiuso',until:'fino alle {t}',opensAt:'apre alle {t}',opensDay:'apre {d} alle {t}',hoursTitle:'Orari di apertura',hoursClosed:'chiuso',hoursNote:'Orari da OpenStreetMap, senza garanzia (festivi non considerati).',offlineKept:'Nessuna rete: dati salvati.',grpSights:'Luoghi di interesse',grpExtra:'Mostra anche',choose:'Scegli',showAll:'Mostra tutto',onlySights:'Solo luoghi di interesse',showAllCb:'Mostra tutto',saveDef:'Salva come predefinito',saved:'Salvato',saveFail:'Impossibile salvare',saveHint:'Lingua, categorie, raggio e calibrazione resteranno anche dopo la chiusura e la riapertura.',shopGeneric:'Negozio',one_church:'Chiesa',one_castle:'Castello / palazzo',one_museum:'Museo',one_monument:'Monumento',one_building:'Edificio',one_water:'Corso d’acqua',one_other:'Luogo di interesse',compassBtn:'Consenti bussola',compassDenied:'Safari ha bloccato la bussola. Chiudi del tutto la scheda (o Safari), riapri la pagina e tocca “Consenti” all’avvio. Nel frattempo funziona l’“Elenco dei luoghi”.',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'nessuna bussola',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
   routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
 };
 const $ = id => document.getElementById(id);
+// Eigene Standard-Einstellungen: werden nur mit „Als Standard speichern“ festgehalten und beim Start geladen.
+// Änderungen ohne Speichern gelten nur bis zum Schließen.
+let DEF = null;
+try { DEF = JSON.parse(localStorage.getItem('defaults1') || 'null'); } catch (e) {}
 let pref = 'auto';
-try { pref = localStorage.getItem('lang') || 'auto'; } catch (e) {}
+try { pref = (DEF && DEF.lang) || localStorage.getItem('lang') || 'auto'; } catch (e) {}
 function curLang() {
   if (STR[pref]) return pref;
   const n = (navigator.language || 'de').slice(0, 2).toLowerCase();
@@ -193,12 +201,12 @@ function t(k, v) {
 
 let FOV = 42, hdgOff = 0;
 const MAXR = 2000;
-try { FOV = +localStorage.getItem('cal2fov') || 42; hdgOff = +localStorage.getItem('cal2off') || 0; } catch (e) {}
+try { FOV = DEF ? +DEF.fov || 42 : +localStorage.getItem('cal2fov') || 42; hdgOff = DEF ? +DEF.off || 0 : +localStorage.getItem('cal2off') || 0; } catch (e) {}
 if (!(FOV >= 34 && FOV <= 60)) FOV = 42;
 if (!(Math.abs(hdgOff) <= 20)) hdgOff = 0;
 let offline = false, retryT = null;
 let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
-let rawCount = 0, osmCount = 0, frozenUntil = 0, applyT = null, lastGeoPos = null, rowPos = null, sheetSight = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
+let rawCount = 0, osmCount = 0, frozenUntil = 0, applyT = null, lastGeoPos = null, rowPos = null, sheetSight = null, lastKey = '', manual = false, radius = (DEF && [300, 500, 1000, 2000].includes(+DEF.radius)) ? +DEF.radius : 1000, mode = 'cam', geoId = null, loadToken = 0;
 
 const R = 6371000, rad = Math.PI / 180;
 function geo(a, b) {
@@ -239,6 +247,8 @@ function applyStatic() {
   $('gear').setAttribute('aria-label', t('settings'));
   $('close').setAttribute('aria-label', t('close'));
   $('rad').setAttribute('aria-label', t('radius'));
+  $('rad').value = String(radius);
+  $('saveDef').textContent = t('saveDef'); $('saveHint').textContent = t('saveHint');
 }
 
 let started = false, camStream = null, geoStart = 0, oriPerm = '';
@@ -401,8 +411,12 @@ async function getJson(u, tries) {
 const CATS = ['church', 'castle', 'museum', 'monument', 'building', 'water', 'shop', 'other'];
 const SIGHTS = ['church', 'castle', 'museum', 'monument', 'building', 'other'], EXTRA = ['shop', 'water'];
 const catOn = { church: true, castle: true, museum: true, monument: true, building: true, other: true, shop: false, water: false };
-try { const sv = JSON.parse(localStorage.getItem('cats3') || 'null'); if (sv) for (const c of CATS) if (typeof sv[c] === 'boolean') catOn[c] = sv[c]; } catch (e) {}
-const saveCats = () => { try { localStorage.setItem('cats3', JSON.stringify(catOn)); } catch (e) {} };
+try { const sv = DEF ? DEF.cats : JSON.parse(localStorage.getItem('cats3') || 'null'); if (sv) for (const c of CATS) if (typeof sv[c] === 'boolean') catOn[c] = sv[c]; } catch (e) {}
+const saveCats = () => {};   // Kategorien werden nur noch über „Als Standard speichern“ dauerhaft gespeichert
+function saveDefaults() {
+  const d = { lang: pref, cats: { ...catOn }, radius, fov: FOV, off: hdgOff };
+  try { localStorage.setItem('defaults1', JSON.stringify(d)); DEF = d; return true; } catch (e) { return false; }
+}
 let subOpen = false, shopsLoaded = false;
 function ensureShops() {   // Läden erst laden, wenn sie eingeschaltet werden
   if (!catOn.shop || shopsLoaded || !pos || !lastFetch) return;
@@ -420,6 +434,11 @@ function buildCats() {
   box.replaceChildren();
   const lg = document.createElement('legend'); lg.textContent = t('cats'); box.append(lg);
   const changed = () => { saveCats(); buildCats(); apply(); ensureShops(); };
+  const al = document.createElement('label'), ac = document.createElement('input');
+  al.className = 'grp'; ac.type = 'checkbox'; ac.checked = CATS.every(c => catOn[c]);
+  ac.onchange = () => { CATS.forEach(c => { catOn[c] = ac.checked ? true : SIGHTS.includes(c); }); changed(); };
+  al.append(ac, document.createTextNode(t('showAllCb')));
+  box.append(al);
   const mk = c => {
     const lb = document.createElement('label'), cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = catOn[c];
@@ -445,11 +464,6 @@ function buildCats() {
   // Zusätzliches, standardmäßig aus
   const gl = document.createElement('div'); gl.className = 'grpl'; gl.textContent = t('grpExtra'); box.append(gl);
   EXTRA.forEach(c => box.append(mk(c)));
-  const all_ = CATS.every(c => catOn[c]);
-  const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'catBtn';
-  bt.textContent = all_ ? t('onlySights') : t('showAll');
-  bt.onclick = () => { CATS.forEach(c => { catOn[c] = all_ ? SIGHTS.includes(c) : true; }); changed(); };
-  box.append(bt);
 }
 
 function catFromText(x) {
@@ -1157,19 +1171,23 @@ $('modeBtn').onclick = () => {
   $('overlay').hidden = mode === 'list';
   $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
 };
+$('saveDef').onclick = () => {
+  const b = $('saveDef');
+  b.textContent = saveDefaults() ? '✓ ' + t('saved') : t('saveFail');
+  setTimeout(() => { b.textContent = t('saveDef'); }, 2000);
+};
 $('gear').onclick = () => { $('settings').hidden = !$('settings').hidden; };
 $('langSel').onchange = e => {
   pref = e.target.value;
-  try { localStorage.setItem('lang', pref); } catch (err) {}
   lang = curLang();
   $('settings').hidden = true;
   applyStatic();
   if (pos) load();
 };
-function calBadge() { $('gear').classList.toggle('cal', FOV !== 42 || hdgOff !== 0); }
-$('fovR').oninput = e => { FOV = +e.target.value; $('valFov').textContent = FOV + '°'; try { localStorage.setItem('cal2fov', FOV); } catch (err) {} calBadge(); assignRows(tags); };
-$('offR').oninput = e => { hdgOff = +e.target.value; $('valOff').textContent = (hdgOff > 0 ? '+' : '') + hdgOff + '°'; try { localStorage.setItem('cal2off', hdgOff); } catch (err) {} calBadge(); };
-$('calReset').onclick = () => { FOV = 42; hdgOff = 0; try { localStorage.removeItem('cal2fov'); localStorage.removeItem('cal2off'); } catch (err) {} applyStatic(); assignRows(tags); };
+function calBadge() {}   // früher: Punkt am Zahnrad bei geänderter Kalibrierung (auf Wunsch entfernt)
+$('fovR').oninput = e => { FOV = +e.target.value; $('valFov').textContent = FOV + '°'; calBadge(); assignRows(tags); };
+$('offR').oninput = e => { hdgOff = +e.target.value; $('valOff').textContent = (hdgOff > 0 ? '+' : '') + hdgOff + '°'; calBadge(); };
+$('calReset').onclick = () => { FOV = 42; hdgOff = 0; applyStatic(); assignRows(tags); };
 document.addEventListener('touchstart', () => { frozenUntil = Date.now() + 1200; }, { passive: true });
 const unfreeze = () => { frozenUntil = Date.now() + 500; };
 document.addEventListener('touchend', unfreeze, { passive: true });
