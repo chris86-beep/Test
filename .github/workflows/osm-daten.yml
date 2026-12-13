@@ -28,7 +28,7 @@ jobs:
   daten:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.daten)
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300   # der Download von Geofabrik dauerte beim ersten Lauf ca. 100 Minuten
     steps:
       - name: Werkzeug installieren
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
