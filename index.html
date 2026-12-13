@@ -12,6 +12,10 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #overlay{position:fixed;inset:0;pointer-events:none}
 .tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:opacity .15s;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag{display:flex;align-items:center;gap:9px}
+.tag[hidden]{display:none}
+.tag .txt{min-width:0}
+.tag .thumb{flex:none;width:54px;height:54px;object-fit:cover;border-radius:8px;background:#1c232d}
 .tag b{display:block;font-size:15px;line-height:1.25}
 .tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag .year{font-size:13px;font-weight:600;color:var(--accent)}
@@ -101,7 +105,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 28</small>
+  <small id="ver">Version 29</small>
 </div>
 <div id="scrim"></div>
 
@@ -852,7 +856,7 @@ function assignRows(list) {
   const Wd = Math.max(320, innerWidth), done = [];
   for (const tg of list) {
     const s = tg.s, k = Math.min(1, Math.max(0.72, 1 - s.d / 4000));
-    const line = Math.max(s.title.length * 8.4, (s.desc || '').length * 6.8, infoLine(s).length * 7.4);
+    const line = Math.max(s.title.length * 8.4, (s.desc || '').length * 6.8, infoLine(s).length * 7.4) + (s.img ? 60 : 0);
     tg.wdeg = Math.min(0.62 * Wd, Math.max(140, line + 26)) * k * FOV / Wd;
     const used = new Set();
     for (const o of done) {
@@ -869,15 +873,17 @@ function build(list) {
   $('overlay').replaceChildren();
   tags = list.map(s => {
     const col = CCOL[s.cat || 'other'];
+    const tg = { s, w: 0, h: 0, rel: 0, row: -1, wdeg: 0 };
     const el = document.createElement('button');
     el.className = 'tag'; el.hidden = true;
     el.style.setProperty('--c', col);
     const b = document.createElement('b'); b.textContent = s.title;
     const d = document.createElement('small'); d.textContent = s.desc || t('sight');
-    el.append(b, d);
+    const tx = document.createElement('div'); tx.className = 'txt';
+    tx.append(b, d);
     const info = infoLine(s);
     if (info) {
-      const y = document.createElement('small'); y.className = 'year'; y.textContent = info; el.append(y);
+      const y = document.createElement('small'); y.className = 'year'; y.textContent = info; tx.append(y);
       const st = s.hours ? openState(s.hours) : null;
       if (st) y.classList.add(st.open ? 'isopen' : 'isclosed');
     }
@@ -885,15 +891,26 @@ function build(list) {
     const arEl = document.createElement('span'); arEl.className = 'arr'; arEl.textContent = '↑';
     const dEl = document.createElement('span'); dEl.textContent = t('away', { n: Math.round(s.d) });
     m.append(arEl, dEl);
-    el.append(m);
+    tx.append(m); el.append(tx);
+    if (s.img) {   // kleines Vorschaubild rechts im Label
+      const im = document.createElement('img'); im.className = 'thumb'; im.alt = ''; im.decoding = 'async';
+      im.src = thumbUrl(s.img, 120);
+      im.onerror = () => { if (im.src !== s.img) im.src = s.img; else { im.remove(); tg.w = 0; } };
+      im.onload = () => { tg.w = 0; };   // Breite neu messen
+      el.append(im);
+    }
     el.onclick = () => openSheet(s);
+    tg.el = el; tg.arEl = arEl; tg.dEl = dEl;
     const lead = document.createElement('div'); lead.className = 'lead'; lead.hidden = true; lead.style.setProperty('--c', col);
     const pin = document.createElement('div'); pin.className = 'pin'; pin.hidden = true; pin.style.setProperty('--c', col);
+    tg.lead = lead; tg.pin = pin;
     $('overlay').append(lead, el, pin);
-    return { s, el, lead, pin, arEl, dEl, w: 0, h: 0, rel: 0, row: -1, wdeg: 0 };
+    return tg;
   });
   assignRows(tags);
 }
+
+const thumbUrl = (u, w) => u.replace(/\/\d+px-/, '/' + w + 'px-');
 
 function buildList(vis) {
   $('list').replaceChildren();
@@ -906,7 +923,7 @@ function buildList(vis) {
     tx.append(b, m); el.append(ar, tx);
     if (x.img) {   // kleines Vorschaubild rechts (verkleinerte Wikimedia-Version, spart Daten)
       const im = document.createElement('img'); im.className = 'thumb'; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
-      im.src = x.img.replace(/\/\d+px-/, '/160px-');
+      im.src = thumbUrl(x.img, 160);
       im.onerror = () => { if (im.src !== x.img) im.src = x.img; else im.remove(); };
       el.append(im);
     }
