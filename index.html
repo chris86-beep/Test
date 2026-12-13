@@ -91,7 +91,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 18</small>
+  <small id="ver">Version 19</small>
 </div>
 
 <div id="start">
@@ -598,6 +598,32 @@ async function loadWiki(myLang) {
   return list;
 }
 
+// Öffnungszeiten für Sehenswürdigkeiten nachladen, die zugleich Café/Laden/Museum sind: OSM-Einträge direkt am Ort
+async function fetchHoursNear(list) {
+  const L = list.filter(x => x.cat !== 'water' && !x.hours).slice(0, 30);
+  if (!L.length) return 0;
+  const q = '[out:json][timeout:25];(' + L.map(x => 'nwr["opening_hours"](around:45,' + x.lat + ',' + x.lon + ');').join('') + ');out tags center 150;';
+  const j = await (await fetchT('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q), 15000)).json();
+  let n = 0;
+  for (const e of (j.elements || [])) {
+    const tg = e.tags || {}, c = e.center || { lat: e.lat, lon: e.lon };
+    if (c.lat == null || !tg.opening_hours) continue;
+    const food = FOOD.test(tg.amenity || '') || !!tg.shop || tg.tourism === 'museum';
+    const nm = normName(tg.name || '');
+    let best = null, bd = 1e9;
+    for (const x of L) {
+      if (x.hours) continue;
+      const d = geo(x, c).d, xn = normName(x.title);
+      const same = (tg.wikidata && x.qid && tg.wikidata === x.qid) || (nm.length > 3 && xn.length > 3 && (xn.includes(nm) || nm.includes(xn)));
+      const selfFood = /caf[eé]|gasthof|gasthaus|wirtshaus|restaurant|brauerei|brau|hotel|museum|laden|bäckerei|metzgerei/i.test(x.title + ' ' + (x.desc || ''));
+      const ok = same || (d <= 30 && food && (selfFood || x.cat === 'building' || x.cat === 'other')) ;
+      if (ok && d < bd) { best = x; bd = d; }
+    }
+    if (best) { best.hours = tg.opening_hours; n++; }
+  }
+  return n;
+}
+
 async function load() {
   lastFetch = { ...pos };
   const token = ++loadToken, myLang = lang;
@@ -610,6 +636,7 @@ async function load() {
   if (token !== loadToken) return;
   all = list;
   if (list.length) apply();
+  fetchHoursNear(list).then(n => { if (n && token === loadToken) { apply(); rowPos = null; } }).catch(() => {});
   const en = enrich(list, myLang, token);
   const items = await osmP;
   if (token !== loadToken) return;
