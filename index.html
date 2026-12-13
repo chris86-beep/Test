@@ -11,7 +11,7 @@
 html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #overlay{position:fixed;inset:0;pointer-events:none}
-.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:left .15s ease-out,top .15s ease-out,opacity .15s;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:top .12s ease-out,opacity .15s;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .tag b{display:block;font-size:15px;line-height:1.25}
 .tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag .year{font-size:13px;font-weight:600;color:var(--accent)}
@@ -45,10 +45,13 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.7);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:auto;z-index:2}
 #cross::before{content:"";position:absolute;inset:-14px}
 #cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--accent)}
-.tag .more,.tag .hint{display:none}
-.tag.aim{border-color:var(--accent);border-width:2px}
-.tag.aim .more{display:block;white-space:normal;color:var(--text);margin-top:5px;line-height:1.35}
-.tag.aim .hint{display:block;color:var(--accent);margin-top:5px;font-weight:600}
+.tag.aim{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#aimcard{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:4;text-align:left;background:rgba(16,21,28,.94);border:2px solid var(--accent);border-radius:12px;padding:10px 14px;color:var(--text);font:inherit;cursor:pointer}
+#aimcard b{display:block;font-size:16px;line-height:1.25}
+#aimcard small{display:block;font-size:13px;color:var(--muted)}
+#aimcard .year{font-weight:600;color:var(--accent)}
+#aimcard .txt{display:block;font-size:13px;line-height:1.35;margin-top:4px;max-height:3.9em;overflow:hidden}
+#aimcard .hint{color:var(--accent);font-weight:600;margin-top:4px}
 #links a{display:block}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
@@ -71,7 +74,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <option value="it">Italiano</option>
   </select>
   <fieldset id="cats"></fieldset>
-  <small id="ver">Version 9</small>
+  <small id="ver">Version 10</small>
 </div>
 
 <div id="start">
@@ -81,6 +84,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 </div>
 
 <div id="cross" hidden></div>
+<button id="aimcard" hidden><b id="acT"></b><small id="acD"></small><small class="year" id="acY"></small><small id="acM"></small><span class="txt" id="acS"></span><small class="hint" id="acH"></small></button>
 <div id="list" hidden></div>
 <div id="ctl" hidden>
   <button id="modeBtn"></button>
@@ -159,7 +163,7 @@ function t(k, v) {
 
 const HFOV = 60, MAXR = 2000;
 let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
-let rawCount = 0, osmCount = 0, aimTag = null, frozen = false, holdT = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
+let rawCount = 0, osmCount = 0, aimTag = null, lastAim = null, shownAim = null, aimHideT = null, frozen = false, holdT = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
 
 const R = 6371000, rad = Math.PI / 180;
 function geo(a, b) {
@@ -503,14 +507,12 @@ function build(list) {
     const y = document.createElement('small'); y.className = 'year'; y.textContent = yearText(s);
     const m = document.createElement('small'); m.textContent = t('away', { n: Math.round(s.d) });
     el.append(b, d, y, m);
-    const sn = snip(s);
-    if (sn) { const mo = document.createElement('small'); mo.className = 'more'; mo.textContent = sn; el.append(mo); }
-    const h = document.createElement('small'); h.className = 'hint'; h.textContent = t('tapMore'); el.append(h);
     el.onclick = () => openSheet(s);
     $('overlay').append(el);
     return { s, el, aim: false, w: 0, h: 0, rel: 0, on: false };
   });
   if (aimTag) aimTag = tags.find(x => x.s === aimTag.s) || null;
+  lastAim = null;
 }
 
 function buildList(vis) {
@@ -528,53 +530,72 @@ function buildList(vis) {
   });
 }
 
+function fillCard(s) {
+  $('acT').textContent = s.title;
+  $('acD').textContent = s.desc || t('sight');
+  $('acY').textContent = yearText(s);
+  $('acM').textContent = t('away', { n: Math.round(s.d) });
+  $('acS').textContent = snip(s);
+  $('acH').textContent = t('tapMore');
+}
+
+// Das Label selbst bleibt unverändert, nur Rahmen und feste Karte unten zeigen das Ziel
+function setAim(tg) {
+  if (tg !== lastAim) {
+    lastAim = tg;
+    for (const x of tags) { const on = x === tg; if (on !== x.aim) { x.aim = on; x.el.classList.toggle('aim', on); } }
+  }
+  if (tg) {
+    clearTimeout(aimHideT); aimHideT = null;
+    if (shownAim !== tg.s) { shownAim = tg.s; fillCard(tg.s); }
+    $('aimcard').hidden = false;
+  } else if (!aimHideT && !$('aimcard').hidden) {
+    aimHideT = setTimeout(() => { $('aimcard').hidden = true; shownAim = null; aimHideT = null; }, 700);
+  }
+}
+
 function frame() {
   if (heading !== null && !frozen) {
     if (mode === 'cam') {
       const ov = $('overlay'), W = ov.clientWidth, H = ov.clientHeight;
-      const top = 112, bottom = H - 104, placed = [{ x: W / 2, y: H / 2, w: 56, h: 56 }];
-      let cand = null, best = 6;
+      const top = 112, bottom = H - 200, ring = H / 2;
+      const placed = [{ x: W / 2, y: ring, w: 56, h: 56 }];
+      let cand = null, best = 8;
       for (const tg of tags) {
         tg.rel = ((tg.s.brg - heading + 540) % 360) - 180;
         tg.on = Math.abs(tg.rel) < HFOV / 2 + 6;
         if (tg.on && Math.abs(tg.rel) < best) { best = Math.abs(tg.rel); cand = tg; }
       }
-      // Ziel bleibt erfasst, bis ein anderer deutlich näher am Fadenkreuz ist
-      if (aimTag && tags.includes(aimTag) && aimTag.on && Math.abs(aimTag.rel) < 9) {
-        if (cand && cand !== aimTag && Math.abs(cand.rel) < Math.abs(aimTag.rel) - 2.5) aimTag = cand;
+      // Ziel bleibt erfasst, bis ein anderes deutlich näher am Fadenkreuz ist
+      if (aimTag && tags.includes(aimTag) && aimTag.on && Math.abs(aimTag.rel) < 11) {
+        if (cand && cand !== aimTag && Math.abs(cand.rel) < Math.abs(aimTag.rel) - 3) aimTag = cand;
       } else aimTag = cand;
-      const aim = aimTag;
-      const order = aim ? [aim, ...tags.filter(x => x !== aim)] : tags;
-      for (const tg of order) {
+      setAim(aimTag);
+      // alle Labels stehen mit der Unterkante knapp über dem Fadenkreuz, bei Überlappung weiter oben
+      const lineY = ring - 30 + pitch * 2.2 * H / 100, step = 84;
+      tags.forEach((tg, rank) => {
         tg.el.hidden = !tg.on;
-        if (!tg.on) continue;
-        const isAim = tg === aim;
-        if (isAim !== tg.aim) { tg.aim = isAim; tg.el.classList.toggle('aim', isAim); tg.w = 0; }
-        if (!tg.w || isAim) { tg.w = tg.el.offsetWidth; tg.h = tg.el.offsetHeight; }
-        const k = isAim ? 1 : Math.min(1, Math.max(0.72, 1 - tg.s.d / 4000));
-        const w = tg.w * k, h = tg.h * k, lo = top + h / 2, hi = bottom - h / 2;
-        let x, y = null;
-        if (isAim) {
-          // das anvisierte Label rastet direkt unter dem Fadenkreuz ein
-          x = W / 2;
-          y = Math.min(Math.max(H / 2 + 32 + h / 2, lo), hi);
-        } else {
-          x = Math.min(Math.max(W * (0.5 + tg.rel / HFOV), w / 2 + 8), W - w / 2 - 8);
-          const base = Math.min(Math.max(H * 0.34 + pitch * 2.2 * H / 100, lo), hi), step = h + 6;
-          for (let i = 0; i < 14; i++) {
-            const c = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
-            if (c < lo || c > hi) continue;
-            if (!placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - c) < (r.h + h) / 2)) { y = c; break; }
-          }
+        if (!tg.on) return;
+        if (!tg.w) { tg.w = tg.el.offsetWidth; tg.h = tg.el.offsetHeight; }
+        const k = Math.min(1, Math.max(0.72, 1 - tg.s.d / 4000));
+        const w = tg.w * k, h = tg.h * k;
+        const x = Math.min(Math.max(W * (0.5 + tg.rel / HFOV), w / 2 + 8), W - w / 2 - 8);
+        const cands = [];
+        for (let r = 0; r < 7; r++) cands.push(lineY - h / 2 - ((rank % 3 + r) % 7) * step);
+        for (let r = 0; r < 3; r++) cands.push(ring + 30 + h / 2 + r * step);
+        let y = null;
+        for (const c of cands) {
+          if (c - h / 2 < top || c + h / 2 > bottom) continue;
+          if (!placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - c) < (r.h + h) / 2)) { y = c; break; }
         }
-        if (y === null) { tg.el.hidden = true; continue; }
+        if (y === null) { tg.el.hidden = true; return; }
         placed.push({ x, y, w, h });
         const st = tg.el.style;
         st.left = x + 'px'; st.top = y + 'px';
         st.transform = 'translate(-50%,-50%) scale(' + k.toFixed(2) + ')';
-        st.opacity = isAim ? 1 : Math.min(1, Math.max(0.6, 1 - tg.s.d / 3500)).toFixed(2);
-        st.zIndex = isAim ? 3 : 1;
-      }
+        st.opacity = tg.aim ? 1 : Math.min(1, Math.max(0.6, 1 - tg.s.d / 3500)).toFixed(2);
+        st.zIndex = tg.aim ? 3 : 1;
+      });
     } else {
       for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading) + 'deg)';
     }
@@ -619,6 +640,7 @@ $('modeBtn').onclick = () => {
   $('list').hidden = mode === 'cam';
   $('overlay').hidden = mode === 'list';
   $('cross').hidden = mode === 'list';
+  if (mode === 'list') $('aimcard').hidden = true;
   $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
 };
 $('gear').onclick = () => { $('settings').hidden = !$('settings').hidden; };
@@ -635,6 +657,7 @@ const unfreeze = () => { clearTimeout(holdT); holdT = setTimeout(() => { frozen 
 document.addEventListener('touchend', unfreeze, { passive: true });
 document.addEventListener('touchcancel', unfreeze, { passive: true });
 $('cross').onclick = () => { if (aimTag) openSheet(aimTag.s); };
+$('aimcard').onclick = () => { if (shownAim) openSheet(shownAim); };
 document.addEventListener('click', e => {
   if (!$('settings').hidden && !e.target.closest('#settings') && !e.target.closest('#gear')) $('settings').hidden = true;
 });
