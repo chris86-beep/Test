@@ -58,6 +58,11 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #cats legend{color:var(--muted);font-size:14px;padding:0;margin-bottom:4px}
 #cats label{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;min-height:34px}
 #cats input{width:22px;height:22px;accent-color:var(--accent)}
+#cats .grp{font-weight:700;font-size:16px}
+#cats .sub{display:grid;gap:2px;padding-left:32px}
+#cats summary{color:var(--muted);font-size:14px;padding:2px 0 6px 32px;cursor:pointer}
+#cats .grpl{color:var(--muted);font-size:14px;margin-top:8px}
+#catBtn{justify-self:start;margin-top:8px;background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 12px;font:600 14px system-ui,sans-serif;min-height:40px}
 .sw{width:14px;height:14px;border-radius:4px;flex:none}
 #links a{display:block}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
@@ -94,7 +99,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 25</small>
+  <small id="ver">Version 26</small>
 </div>
 <div id="scrim"></div>
 
@@ -140,7 +145,7 @@ const STR = {
   geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
   geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
   found:'{n} Sehenswürdigkeiten im Umkreis von {r}. Label antippen für Details.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
-  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',cat_shop:'Cafés & Läden',openNow:'Geöffnet',closedNow:'Geschlossen',until:'bis {t}',opensAt:'öffnet {t}',opensDay:'öffnet {d} {t}',hoursTitle:'Öffnungszeiten',hoursClosed:'geschlossen',hoursNote:'Zeiten laut OpenStreetMap, ohne Gewähr (Feiertage nicht berücksichtigt).',offlineKept:'Kein Netz: zeige gespeicherte Daten.',shopGeneric:'Laden',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'manueller Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',cat_shop:'Cafés & Läden',openNow:'Geöffnet',closedNow:'Geschlossen',until:'bis {t}',opensAt:'öffnet {t}',opensDay:'öffnet {d} {t}',hoursTitle:'Öffnungszeiten',hoursClosed:'geschlossen',hoursNote:'Zeiten laut OpenStreetMap, ohne Gewähr (Feiertage nicht berücksichtigt).',offlineKept:'Kein Netz: zeige gespeicherte Daten.',grpSights:'Sehenswürdigkeiten',grpExtra:'Zusätzlich anzeigen',choose:'Auswählen',showAll:'Alles anzeigen',onlySights:'Nur Sehenswürdigkeiten',shopGeneric:'Laden',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'manueller Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
   routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
  en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
@@ -151,7 +156,7 @@ const STR = {
   geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
   geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
   found:'{n} sights within {r}. Tap a label for details.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
-  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',cat_shop:'Cafés & shops',openNow:'Open',closedNow:'Closed',until:'until {t}',opensAt:'opens {t}',opensDay:'opens {d} {t}',hoursTitle:'Opening hours',hoursClosed:'closed',hoursNote:'Hours from OpenStreetMap, no guarantee (public holidays not considered).',offlineKept:'No connection: showing saved data.',shopGeneric:'Shop',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'manual compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',cat_shop:'Cafés & shops',openNow:'Open',closedNow:'Closed',until:'until {t}',opensAt:'opens {t}',opensDay:'opens {d} {t}',hoursTitle:'Opening hours',hoursClosed:'closed',hoursNote:'Hours from OpenStreetMap, no guarantee (public holidays not considered).',offlineKept:'No connection: showing saved data.',grpSights:'Sights',grpExtra:'Also show',choose:'Choose',showAll:'Show everything',onlySights:'Sights only',shopGeneric:'Shop',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'manual compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
   routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
  it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
@@ -162,7 +167,7 @@ const STR = {
   geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
   geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
   found:'{n} luoghi di interesse nel raggio di {r}. Tocca un’etichetta per i dettagli.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
-  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',cat_shop:'Caffè e negozi',openNow:'Aperto',closedNow:'Chiuso',until:'fino alle {t}',opensAt:'apre alle {t}',opensDay:'apre {d} alle {t}',hoursTitle:'Orari di apertura',hoursClosed:'chiuso',hoursNote:'Orari da OpenStreetMap, senza garanzia (festivi non considerati).',offlineKept:'Nessuna rete: dati salvati.',shopGeneric:'Negozio',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'bussola manuale',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',cat_shop:'Caffè e negozi',openNow:'Aperto',closedNow:'Chiuso',until:'fino alle {t}',opensAt:'apre alle {t}',opensDay:'apre {d} alle {t}',hoursTitle:'Orari di apertura',hoursClosed:'chiuso',hoursNote:'Orari da OpenStreetMap, senza garanzia (festivi non considerati).',offlineKept:'Nessuna rete: dati salvati.',grpSights:'Luoghi di interesse',grpExtra:'Mostra anche',choose:'Scegli',showAll:'Mostra tutto',onlySights:'Solo luoghi di interesse',shopGeneric:'Negozio',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'bussola manuale',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
   routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
 };
@@ -365,21 +370,57 @@ async function getJson(u, tries) {
 }
 
 const CATS = ['church', 'castle', 'museum', 'monument', 'building', 'water', 'shop', 'other'];
-const catOn = { church: true, castle: true, museum: true, monument: true, building: true, water: true, shop: true, other: true };
+const SIGHTS = ['church', 'castle', 'museum', 'monument', 'building', 'other'], EXTRA = ['shop', 'water'];
+const catOn = { church: true, castle: true, museum: true, monument: true, building: true, other: true, shop: false, water: false };
+try { const sv = JSON.parse(localStorage.getItem('cats3') || 'null'); if (sv) for (const c of CATS) if (typeof sv[c] === 'boolean') catOn[c] = sv[c]; } catch (e) {}
+const saveCats = () => { try { localStorage.setItem('cats3', JSON.stringify(catOn)); } catch (e) {} };
+let subOpen = false, shopsLoaded = false;
+function ensureShops() {   // Läden erst laden, wenn sie eingeschaltet werden
+  if (!catOn.shop || shopsLoaded || !pos || !lastFetch) return;
+  shopsLoaded = true;
+  const token = loadToken, ml = lang;
+  fetchPlaces(ml, true).then(sh => {
+    if (token !== loadToken || !sh) { shopsLoaded = false; return; }
+    mergePlaces(all, sh); all.sort((a, b) => a.d - b.d); apply(); rowPos = null;
+  }).catch(() => { shopsLoaded = false; });
+}
 const CCOL = { church: '#b48cff', castle: '#ff9f5a', museum: '#4fd1a5', monument: '#ff7eb6', building: '#d6c7a1', water: '#4db2ff', shop: '#ff6b6b', other: '#9aa7b4' };
 
 function buildCats() {
   const box = $('cats');
   box.replaceChildren();
   const lg = document.createElement('legend'); lg.textContent = t('cats'); box.append(lg);
-  for (const c of CATS) {
+  const changed = () => { saveCats(); buildCats(); apply(); ensureShops(); };
+  const mk = c => {
     const lb = document.createElement('label'), cb = document.createElement('input');
     cb.type = 'checkbox'; cb.checked = catOn[c];
-    cb.onchange = () => { catOn[c] = cb.checked; apply(); };
+    cb.onchange = () => { catOn[c] = cb.checked; changed(); };
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = CCOL[c];
     lb.append(cb, sw, document.createTextNode(t('cat_' + c)));
-    box.append(lb);
-  }
+    return lb;
+  };
+  // Hauptgruppe: Sehenswürdigkeiten (Sammelschalter + einklappbare Auswahl)
+  const ml = document.createElement('label'), mc = document.createElement('input');
+  ml.className = 'grp'; mc.type = 'checkbox';
+  const nOn = SIGHTS.filter(c => catOn[c]).length;
+  mc.checked = nOn === SIGHTS.length; mc.indeterminate = nOn > 0 && nOn < SIGHTS.length;
+  mc.onchange = () => { SIGHTS.forEach(c => { catOn[c] = mc.checked; }); changed(); };
+  ml.append(mc, document.createTextNode(t('grpSights')));
+  box.append(ml);
+  const det = document.createElement('details'); det.open = subOpen;
+  det.ontoggle = () => { subOpen = det.open; };
+  const sm = document.createElement('summary'); sm.textContent = t('choose');
+  const sub = document.createElement('div'); sub.className = 'sub';
+  SIGHTS.forEach(c => sub.append(mk(c)));
+  det.append(sm, sub); box.append(det);
+  // Zusätzliches, standardmäßig aus
+  const gl = document.createElement('div'); gl.className = 'grpl'; gl.textContent = t('grpExtra'); box.append(gl);
+  EXTRA.forEach(c => box.append(mk(c)));
+  const all_ = CATS.every(c => catOn[c]);
+  const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'catBtn';
+  bt.textContent = all_ ? t('onlySights') : t('showAll');
+  bt.onclick = () => { CATS.forEach(c => { catOn[c] = all_ ? SIGHTS.includes(c) : true; }); changed(); };
+  box.append(bt);
 }
 
 function catFromText(x) {
@@ -647,7 +688,8 @@ async function load() {
   status(t('searching'));
   osmCount = 0;
   const osmP = fetchPlaces(myLang).catch(() => null);
-  const shopP = fetchPlaces(myLang, true).catch(() => null);
+  const shopP = catOn.shop ? fetchPlaces(myLang, true).catch(() => null) : null;
+  shopsLoaded = !!shopP;
   let list = [], wikiOk = true;
   try { list = await loadWiki(myLang); } catch (e) { wikiOk = false; }
   if (token !== loadToken) return;
@@ -669,7 +711,7 @@ async function load() {
   if (!wikiOk && !items && !all.length) { status(t('loadErr')); return; }
   apply();
   lastGeoPos = null; rowPos = null;
-  shopP.then(sh => {
+  if (shopP) shopP.then(sh => {
     if (token !== loadToken || !sh) return;
     mergePlaces(list, sh); list.sort((a, b) => a.d - b.d);
     apply(); rowPos = null;
