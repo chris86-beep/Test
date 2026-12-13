@@ -18,6 +18,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 .tag{border-left:5px solid var(--c,#9aa7b4);z-index:1}
 .lead{position:absolute;width:2px;margin-left:-1px;background:var(--c);opacity:.8;pointer-events:none;z-index:0}
 .pin{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);pointer-events:none;z-index:2}
+.year.isopen{color:#7be495}.year.isclosed{color:#ff9a9a}
 .arr{display:inline-block;width:1.2em;text-align:center;color:var(--c);font-weight:700}
 #calib{margin:10px 0 0}
 #calib summary{color:var(--muted);font-size:14px;padding:6px 0;cursor:pointer}
@@ -36,6 +37,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #sheet h2{margin:0 36px 2px 0;font-size:20px;line-height:1.2}
 #sheet .meta{color:var(--accent);font-weight:600;margin-bottom:8px}
 #sheet p{margin:8px 0;max-width:60ch}
+#sHours{margin:6px 0}#sHours summary{color:var(--accent);cursor:pointer;padding:6px 0;font-weight:600}#sHoursB div{padding:2px 0;font-size:15px}#sHoursB .today{font-weight:700;color:#fff}
 #sheet .note{font-size:13px;color:var(--muted)}
 #sheet .note a{padding:0;color:var(--muted)}
 #sheet img{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:10px;margin:8px 0 4px;background:#1c232d}
@@ -89,7 +91,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 17</small>
+  <small id="ver">Version 18</small>
 </div>
 
 <div id="start">
@@ -118,6 +120,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <div class="meta" id="sMeta"></div>
   <img id="sImg" alt="" hidden>
   <p class="note" id="sImgCap" hidden><a id="sImgSrc" target="_blank" rel="noopener"></a></p>
+  <details id="sHours" hidden><summary id="sHoursT"></summary><div id="sHoursB"></div><p class="note" id="sHoursN"></p></details>
   <p id="sText"></p>
   <p class="note" id="sNote" hidden></p>
   <div id="links"><a id="sApple" target="_blank" rel="noopener"></a><a id="sGoogle" target="_blank" rel="noopener"></a><a id="sLink" target="_blank" rel="noopener"></a><a id="sOsm" target="_blank" rel="noopener"></a></div>
@@ -133,7 +136,7 @@ const STR = {
   geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
   geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
   found:'{n} Sehenswürdigkeiten im Umkreis von {r}. Label antippen für Details.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
-  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'manueller Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',cat_shop:'Cafés & Läden',openNow:'Geöffnet',closedNow:'Geschlossen',until:'bis {t}',opensAt:'öffnet {t}',opensDay:'öffnet {d} {t}',hoursTitle:'Öffnungszeiten',hoursClosed:'geschlossen',hoursNote:'Zeiten laut OpenStreetMap, ohne Gewähr (Feiertage nicht berücksichtigt).',shopGeneric:'Laden',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'manueller Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
   routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
  en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
@@ -144,7 +147,7 @@ const STR = {
   geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
   geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
   found:'{n} sights within {r}. Tap a label for details.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
-  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'manual compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',cat_shop:'Cafés & shops',openNow:'Open',closedNow:'Closed',until:'until {t}',opensAt:'opens {t}',opensDay:'opens {d} {t}',hoursTitle:'Opening hours',hoursClosed:'closed',hoursNote:'Hours from OpenStreetMap, no guarantee (public holidays not considered).',shopGeneric:'Shop',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'manual compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
   routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
  it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
@@ -155,7 +158,7 @@ const STR = {
   geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
   geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
   found:'{n} luoghi di interesse nel raggio di {r}. Tocca un’etichetta per i dettagli.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
-  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'bussola manuale',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',cat_shop:'Caffè e negozi',openNow:'Aperto',closedNow:'Chiuso',until:'fino alle {t}',opensAt:'apre alle {t}',opensDay:'apre {d} alle {t}',hoursTitle:'Orari di apertura',hoursClosed:'chiuso',hoursNote:'Orari da OpenStreetMap, senza garanzia (festivi non considerati).',shopGeneric:'Negozio',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'bussola manuale',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
   routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
 };
@@ -356,9 +359,9 @@ async function getJson(u, tries) {
   throw new Error('fetch failed');
 }
 
-const CATS = ['church', 'castle', 'museum', 'monument', 'building', 'water', 'other'];
-const catOn = { church: true, castle: true, museum: true, monument: true, building: true, water: true, other: true };
-const CCOL = { church: '#b48cff', castle: '#ff9f5a', museum: '#4fd1a5', monument: '#ff7eb6', building: '#d6c7a1', water: '#4db2ff', other: '#9aa7b4' };
+const CATS = ['church', 'castle', 'museum', 'monument', 'building', 'water', 'shop', 'other'];
+const catOn = { church: true, castle: true, museum: true, monument: true, building: true, water: true, shop: true, other: true };
+const CCOL = { church: '#b48cff', castle: '#ff9f5a', museum: '#4fd1a5', monument: '#ff7eb6', building: '#d6c7a1', water: '#4db2ff', shop: '#ff6b6b', other: '#9aa7b4' };
 
 function buildCats() {
   const box = $('cats');
@@ -384,6 +387,85 @@ function catFromText(x) {
   return 'other';
 }
 
+// ---- Öffnungszeiten (vereinfachter Parser für OSM opening_hours; nicht Verstandenes wird nur als Text gezeigt) ----
+const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const SHOPT = {
+  cafe: ['Café', 'Café', 'Caffè'], restaurant: ['Restaurant', 'Restaurant', 'Ristorante'], bar: ['Bar', 'Bar', 'Bar'],
+  pub: ['Gasthaus', 'Pub', 'Pub'], biergarten: ['Biergarten', 'Beer garden', 'Birreria'], ice_cream: ['Eisdiele', 'Ice cream', 'Gelateria'],
+  fast_food: ['Imbiss', 'Fast food', 'Fast food'], bakery: ['Bäckerei', 'Bakery', 'Panificio'], butcher: ['Metzgerei', 'Butcher', 'Macelleria'],
+  supermarket: ['Supermarkt', 'Supermarket', 'Supermercato'], convenience: ['Laden', 'Convenience store', 'Minimarket'],
+  confectionery: ['Konditorei', 'Confectionery', 'Pasticceria'], kiosk: ['Kiosk', 'Kiosk', 'Edicola'], books: ['Buchhandlung', 'Bookshop', 'Libreria']
+};
+function shopType(k) { const a = SHOPT[k]; return a ? a[{ de: 0, en: 1, it: 2 }[lang] || 0] : t('shopGeneric'); }
+function parseOH(str) {
+  if (!str || typeof str !== 'string') return null;
+  const s = str.trim();
+  if (/^24\/7$/.test(s)) return { days: DAYS.map(() => [[0, 1440]]) };
+  const sched = DAYS.map(() => null);
+  const dayTok = '(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\\s*-\\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?';
+  const re = new RegExp('^(' + dayTok + '(?:\\s*,\\s*' + dayTok + ')*)?\\s*(.*)$');
+  let any = false;
+  for (let rule of s.split(';')) {
+    rule = rule.trim();
+    if (!rule) continue;
+    if (/^(PH|SH)\b/.test(rule)) continue;   // Feiertage/Ferien ignorieren
+    const m = re.exec(rule);
+    if (!m) return null;
+    let rest = m[2].trim(), idx = [];
+    if (m[1]) {
+      for (const part of m[1].split(',')) {
+        const pr = part.split('-').map(x => DAYS.indexOf(x.trim()));
+        if (pr.length === 1) idx.push(pr[0]);
+        else for (let i = pr[0]; ; i = (i + 1) % 7) { idx.push(i); if (i === pr[1]) break; }
+      }
+    } else idx = [0, 1, 2, 3, 4, 5, 6];
+    rest = rest.replace(/,?\s*PH\s*(off|closed)?$/i, '').trim();
+    let iv = [];
+    if (/^(off|closed)$/i.test(rest)) iv = [];
+    else {
+      const tm = rest.match(/^(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})(\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*$/);
+      if (!tm) return null;
+      for (const x of rest.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)) {
+        const a = +x[1] * 60 + +x[2], b = +x[3] * 60 + +x[4];
+        if (a > 1440 || b > 2880) return null;
+        iv.push([a, b]);
+      }
+    }
+    for (const i of idx) sched[i] = iv;
+    any = true;
+  }
+  if (!any) return null;
+  return { days: sched.map(x => x || []) };
+}
+const fmtMin = m => { if (m !== 1440) m %= 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+function dayName(i) { try { return new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' }); } catch (e) { return DAYS[i]; } }
+function openState(h, now) {
+  const oh = parseOH(h);
+  if (!oh) return null;
+  now = now || new Date();
+  const wd = (now.getDay() + 6) % 7, mins = now.getHours() * 60 + now.getMinutes();
+  const iv = oh.days[wd].map(([a, b]) => [a, b <= a ? b + 1440 : b]);
+  const prev = oh.days[(wd + 6) % 7].filter(([a, b]) => b <= a && b > 0).map(([a, b]) => [-1440 + a, b]);   // Öffnung über Mitternacht
+  for (const [a, b] of [...prev, ...iv]) {
+    if (mins >= a && mins < b) return { open: true, text: b - a >= 1440 ? t('openNow') : t('openNow') + ', ' + t('until', { t: fmtMin(b) }) };
+  }
+  for (let k = 0; k < 8; k++) {
+    const d = (wd + k) % 7;
+    const starts = oh.days[d].map(x => x[0]).filter(a => k > 0 || a > mins).sort((x, y) => x - y);
+    if (starts.length) {
+      return { open: false, text: t('closedNow') + ', ' + (k === 0 ? t('opensAt', { t: fmtMin(starts[0]) }) : t('opensDay', { d: dayName(d), t: fmtMin(starts[0]) })) };
+    }
+  }
+  return { open: false, text: t('closedNow') };
+}
+function hoursLines(h) {
+  const oh = parseOH(h);
+  if (!oh) return null;
+  const today = (new Date().getDay() + 6) % 7;
+  return oh.days.map((iv, i) => ({ today: i === today, text: dayName(i) + ': ' + (iv.length ? iv.map(([a, b]) => fmtMin(a) + '–' + fmtMin(b)).join(', ') : t('hoursClosed')) }));
+}
+
+const FOOD = /^(cafe|restaurant|bar|pub|biergarten|ice_cream|fast_food)$/;
 function classifyOsm(tg) {
   if (tg.amenity === 'place_of_worship' || tg.historic === 'church') return 'church';
   if (tg.tourism === 'museum' || tg.tourism === 'gallery') return 'museum';
@@ -392,6 +474,7 @@ function classifyOsm(tg) {
       || tg.tourism === 'artwork' || tg.amenity === 'fountain') return 'monument';
   if (tg.historic === 'building' || tg.historic === 'tower' || ['tower', 'lighthouse', 'windmill', 'watermill'].includes(tg.man_made)) return 'building';
   if (tg.tourism === 'attraction' || tg.tourism === 'viewpoint') return 'other';
+  if (FOOD.test(tg.amenity || '') || tg.shop) return 'shop';
   return null;
 }
 
@@ -400,9 +483,11 @@ function osmYear(d) {
   return m ? { y: parseInt(m[1], 10), approx: /^[~?]|before|after|circa/i.test(d) } : null;
 }
 
-async function fetchPlaces(myLang) {
-  const a = '(around:' + MAXR + ',' + pos.lat + ',' + pos.lon + ')';
-  const q = '[out:json][timeout:25];('
+async function fetchPlaces(myLang, shops) {
+  const a = '(around:' + (shops ? 1000 : MAXR) + ',' + pos.lat + ',' + pos.lon + ')';
+  const q = shops
+    ? '[out:json][timeout:25];(nwr["amenity"~"^(cafe|restaurant|bar|pub|biergarten|ice_cream|fast_food)$"]["name"]' + a + ';nwr["shop"]["name"]' + a + ';);out tags center 200;'
+    : '[out:json][timeout:25];('
     + 'nwr["tourism"~"^(attraction|museum|gallery|viewpoint|artwork)$"]["name"]' + a + ';'
     + 'nwr["historic"~"^(monument|memorial|castle|ruins|church|city_gate|tower|fort|manor|building|archaeological_site|wayside_cross|wayside_shrine)$"]["name"]' + a + ';'
     + 'nwr["amenity"~"^(place_of_worship|fountain)$"]["name"]' + a + ';'
@@ -416,7 +501,8 @@ async function fetchPlaces(myLang) {
     return {
       type: e.type, id: e.id, lat: c.lat, lon: c.lon,
       name: tg['name:' + myLang] || tg.name || '', qid: tg.wikidata || null,
-      date: tg.start_date || tg.construction_date || null, desc: tg.description || '', cat: classifyOsm(tg)
+      date: tg.start_date || tg.construction_date || null, desc: tg.description || '', cat: classifyOsm(tg),
+      hours: tg.opening_hours || null, kind: tg.amenity || tg.shop || null
     };
   }).filter(Boolean);
 }
@@ -435,11 +521,13 @@ function mergePlaces(list, items) {
     }
     if (s) {
       if (!s.osm) s.osm = it.type + '/' + it.id;
+      if (it.hours && !s.hours) s.hours = it.hours;
+      if (it.cat === 'shop') continue;
       if (it.cat && s.catSrc !== 'osm') { s.cat = it.cat; s.catSrc = 'osm'; }
       if (y && s.cat !== 'water' && s.yearSrc !== 'wd') { s.year = y.y; s.yearKind = 'built'; s.yearSrc = 'osm'; s.yearApprox = y.approx; }
     } else if (it.cat && it.name) {
       list.push({
-        title: it.name, desc: it.desc || t('cat_' + it.cat),
+        title: it.name, desc: it.cat === 'shop' ? shopType(it.kind) : (it.desc || t('cat_' + it.cat)), hours: it.hours || null, kind: it.kind || null,
         year: y ? y.y : null, yearKind: y ? 'built' : null, yearSrc: y ? 'osm' : null, yearApprox: y ? y.approx : false,
         text: it.desc || '', textDe: '', textLang: lang, localTitle: null, id: null, img: null, imgName: null,
         qid: it.qid, osm: it.type + '/' + it.id, cat: it.cat, catSrc: 'osm', lat: it.lat, lon: it.lon, d: g.d, brg: g.brg
@@ -516,6 +604,7 @@ async function load() {
   status(t('searching'));
   osmCount = 0;
   const osmP = fetchPlaces(myLang).catch(() => null);
+  const shopP = fetchPlaces(myLang, true).catch(() => null);
   let list = [], wikiOk = true;
   try { list = await loadWiki(myLang); } catch (e) { wikiOk = false; }
   if (token !== loadToken) return;
@@ -528,6 +617,11 @@ async function load() {
   if (!wikiOk && !items) { status(t('loadErr')); return; }
   apply();
   lastGeoPos = null; rowPos = null;
+  shopP.then(sh => {
+    if (token !== loadToken || !sh) return;
+    mergePlaces(list, sh); list.sort((a, b) => a.d - b.d);
+    apply(); rowPos = null;
+  });
   await en;
 }
 
@@ -604,7 +698,9 @@ function infoLine(s) {
     if (s.mouth) p.push(t('mouth', { n: s.mouth }));
     return p.join(', ');
   }
-  return yearText(s);
+  const st = s.hours ? openState(s.hours) : null;
+  if (s.cat === 'shop') return st ? st.text : '';
+  return st ? yearText(s) + ' · ' + st.text : yearText(s);
 }
 
 // Jeder Ort bekommt eine feste Zeile. Orte, deren Labels sich in der Blickrichtung überlappen würden,
@@ -638,7 +734,11 @@ function build(list) {
     const d = document.createElement('small'); d.textContent = s.desc || t('sight');
     el.append(b, d);
     const info = infoLine(s);
-    if (info) { const y = document.createElement('small'); y.className = 'year'; y.textContent = info; el.append(y); }
+    if (info) {
+      const y = document.createElement('small'); y.className = 'year'; y.textContent = info; el.append(y);
+      const st = s.hours ? openState(s.hours) : null;
+      if (st) y.classList.add(st.open ? 'isopen' : 'isclosed');
+    }
     const m = document.createElement('small');
     const arEl = document.createElement('span'); arEl.className = 'arr'; arEl.textContent = '↑';
     const dEl = document.createElement('span'); dEl.textContent = t('away', { n: Math.round(s.d) });
@@ -715,6 +815,18 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+function fillHours(s) {
+  const box = $('sHours');
+  box.hidden = !s.hours; box.open = false;
+  if (!s.hours) return;
+  $('sHoursT').textContent = t('hoursTitle');
+  const b = $('sHoursB'); b.replaceChildren();
+  const ln = hoursLines(s.hours);
+  if (ln) for (const l of ln) { const d = document.createElement('div'); if (l.today) d.className = 'today'; d.textContent = l.text; b.append(d); }
+  else { const d = document.createElement('div'); d.textContent = s.hours; b.append(d); }
+  $('sHoursN').textContent = t('hoursNote');
+}
+
 function openSheet(s) {
   sheetSight = s;
   $('sTitle').textContent = s.title;
@@ -727,6 +839,7 @@ function openSheet(s) {
     $('sImgSrc').href = s.imgName ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(s.imgName) : s.img;
     $('sImgCap').hidden = false;
   } else { im.hidden = true; im.removeAttribute('src'); $('sImgCap').hidden = true; }
+  fillHours(s);
   $('sText').textContent = s.text || s.desc || t('noText');
   const fb = s.text && lang !== 'de' && s.textLang === 'de';
   $('sNote').textContent = fb ? t('fallbackNote') : '';
@@ -775,6 +888,7 @@ document.addEventListener('click', e => {
   if (!$('settings').hidden && !e.target.closest('#settings') && !e.target.closest('#gear')) $('settings').hidden = true;
 });
 applyStatic();
+setInterval(() => { if (all.length) { apply(); for (const r of rows) r.mEl.textContent = [infoLine(r.s), t('away', { n: Math.round(r.s.d) })].filter(Boolean).join(', '); } }, 60000);
 </script>
 </body>
 </html>
