@@ -19,8 +19,10 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 .lead{position:absolute;width:2px;margin-left:-1px;background:var(--c);opacity:.8;pointer-events:none;z-index:0}
 .pin{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);pointer-events:none;z-index:2}
 .arr{display:inline-block;width:1.2em;text-align:center;color:var(--c);font-weight:700}
-#calib{border:0;padding:0;margin:10px 0 0;display:grid;gap:4px}
-#calib legend{color:var(--muted);font-size:14px;padding:0;margin-bottom:4px}
+#calib{margin:10px 0 0}
+#calib summary{color:var(--muted);font-size:14px;padding:6px 0;cursor:pointer}
+.cbox{display:grid;gap:4px;margin-top:6px}
+#gear.cal::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--ink)}
 #calib label{display:flex;justify-content:space-between;color:var(--text);font-size:14px}
 #calib input{width:100%}
 #calib button{justify-self:start;background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:8px 12px;font:600 14px system-ui,sans-serif;min-height:40px}
@@ -75,16 +77,19 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <option value="it">Italiano</option>
   </select>
   <fieldset id="cats"></fieldset>
-  <fieldset id="calib">
-    <legend id="lblCalib"></legend>
-    <label><span id="txtFov"></span><b id="valFov"></b></label>
-    <input type="range" id="fovR" min="30" max="70" value="42">
-    <label><span id="txtOff"></span><b id="valOff"></b></label>
-    <input type="range" id="offR" min="-30" max="30" value="0">
-    <small id="calHint"></small>
-    <button id="calReset"></button>
-  </fieldset>
-  <small id="ver">Version 14</small>
+  <details id="calib">
+    <summary id="lblCalib"></summary>
+    <div class="cbox">
+      <label><span id="txtFov"></span><b id="valFov"></b></label>
+      <input type="range" id="fovR" min="34" max="60" value="42">
+      <label><span id="txtOff"></span><b id="valOff"></b></label>
+      <input type="range" id="offR" min="-20" max="20" value="0">
+      <small id="calHint"></small>
+      <button id="calReset"></button>
+    </div>
+  </details>
+  <small id="diag"></small>
+  <small id="ver">Version 16</small>
 </div>
 
 <div id="start">
@@ -128,7 +133,7 @@ const STR = {
   geoFrame:' Die Seite läuft in einem eingebetteten Rahmen, das kann den Standort blockieren.',geoRetry:'Genauer Standort nicht verfügbar (Code {c}). Versuche ungefähren Standort …',
   geoFail:'Standort nicht ermittelbar (Code {c}). Bitte nach draußen gehen oder WLAN/Mobilfunk prüfen.',searching:'Sehenswürdigkeiten werden gesucht …',
   found:'{n} Sehenswürdigkeiten im Umkreis von {r}. Label antippen für Details.',none:'Keine Sehenswürdigkeiten im Umkreis von {r}. Radius vergrößern.',loadErr:'Daten konnten nicht geladen werden. Internetverbindung prüfen.',
-  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',len:'Länge {n} km',mouth:'Mündet in {n}',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
+  photo:'Foto: Wikimedia Commons (Lizenz auf der Dateiseite)',raw:'(Wikipedia: {a} Treffer, OpenStreetMap: {c}, passend: {b}.)',cats:'Kategorien',cat_church:'Kirchen',cat_castle:'Burgen & Schlösser',cat_museum:'Museen',cat_monument:'Denkmäler & Kunst',cat_other:'Sonstiges',cat_building:'Bauwerke & Technik',cat_water:'Flüsse & Seen',len:'Länge {n} km',mouth:'Mündet in {n}',diag:'Richtung {h}°, Neigung {p}°, sichtbar {n} von {m}',manualOn:'manueller Kompass',calib:'Kalibrierung',fov:'Sichtfeld der Kamera',offs:'Richtungskorrektur',calReset:'Zurücksetzen',calHint:'Zeigt der Punkt nicht aufs Gebäude, hier nachstellen.',tapMore:'Tippen für Details',osmLink:'Eintrag auf OpenStreetMap (© OpenStreetMap-Mitwirkende)',sight:'Sehenswürdigkeit',away:'{n} m entfernt',yearUnknown:'Baujahr unbekannt',year_built:'Baujahr',year_opened:'Eröffnet',year_mentioned:'Erstmals erwähnt',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'laut Text',bc:'v. Chr.',noText:'Keine weitere Beschreibung vorhanden.',fallbackNote:'Beschreibung nur auf Deutsch verfügbar.',
   routeApple:'Route in Apple Karten',routeGoogle:'Route in Google Maps',more:'Mehr auf Wikipedia'},
  en:{title:'Sights live in your camera',intro:'Hold your phone upright. The app shows nearby sights over the camera image with a short description and the year built. Tap a label to read more.',go:'Start camera',
@@ -139,7 +144,7 @@ const STR = {
   geoFrame:' The page is running in an embedded frame, which can block location.',geoRetry:'Precise location unavailable (code {c}). Trying approximate location …',
   geoFail:'Location could not be determined (code {c}). Please go outside or check Wi-Fi/mobile data.',searching:'Looking for sights …',
   found:'{n} sights within {r}. Tap a label for details.',none:'No sights within {r}. Increase the radius.',loadErr:'Data could not be loaded. Check your internet connection.',
-  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',len:'Length {n} km',mouth:'Flows into {n}',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
+  photo:'Photo: Wikimedia Commons (licence on the file page)',raw:'(Wikipedia: {a} results, OpenStreetMap: {c}, matching: {b}.)',cats:'Categories',cat_church:'Churches',cat_castle:'Castles & palaces',cat_museum:'Museums',cat_monument:'Monuments & art',cat_other:'Other',cat_building:'Buildings & structures',cat_water:'Rivers & lakes',len:'Length {n} km',mouth:'Flows into {n}',diag:'Heading {h}°, tilt {p}°, visible {n} of {m}',manualOn:'manual compass',calib:'Calibration',fov:'Camera field of view',offs:'Direction offset',calReset:'Reset',calHint:'If the dot is not on the building, adjust here.',tapMore:'Tap for details',osmLink:'Entry on OpenStreetMap (© OpenStreetMap contributors)',sight:'Sight',away:'{n} m away',yearUnknown:'Year built unknown',year_built:'Built',year_opened:'Opened',year_mentioned:'First mentioned',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'from text',bc:'BC',noText:'No further description available.',fallbackNote:'Description only available in German.',
   routeApple:'Route in Apple Maps',routeGoogle:'Route in Google Maps',more:'More on Wikipedia'},
  it:{title:'Luoghi di interesse in diretta dalla fotocamera',intro:'Tieni il telefono in verticale. L’app mostra sopra l’immagine i luoghi di interesse vicini con una breve descrizione e l’anno di costruzione. Tocca un’etichetta per saperne di più.',go:'Avvia la fotocamera',
@@ -150,7 +155,7 @@ const STR = {
   geoFrame:' La pagina è in un riquadro incorporato, questo può bloccare la posizione.',geoRetry:'Posizione precisa non disponibile (codice {c}). Provo con una posizione approssimativa …',
   geoFail:'Impossibile determinare la posizione (codice {c}). Esci all’aperto o controlla Wi-Fi e rete mobile.',searching:'Ricerca dei luoghi di interesse …',
   found:'{n} luoghi di interesse nel raggio di {r}. Tocca un’etichetta per i dettagli.',none:'Nessun luogo di interesse nel raggio di {r}. Aumenta il raggio.',loadErr:'Impossibile caricare i dati. Controlla la connessione a Internet.',
-  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
+  photo:'Foto: Wikimedia Commons (licenza nella pagina del file)',raw:'(Wikipedia: {a} risultati, OpenStreetMap: {c}, idonei: {b}.)',cats:'Categorie',cat_church:'Chiese',cat_castle:'Castelli e palazzi',cat_museum:'Musei',cat_monument:'Monumenti e arte',cat_other:'Altro',cat_building:'Edifici e strutture',cat_water:'Fiumi e laghi',len:'Lunghezza {n} km',mouth:'Sfocia in {n}',diag:'Direzione {h}°, inclinazione {p}°, visibili {n} su {m}',manualOn:'bussola manuale',calib:'Calibrazione',fov:'Campo visivo della fotocamera',offs:'Correzione della direzione',calReset:'Ripristina',calHint:'Se il punto non è sull’edificio, regola qui.',tapMore:'Tocca per i dettagli',osmLink:'Voce su OpenStreetMap (© collaboratori di OpenStreetMap)',sight:'Luogo di interesse',away:'a {n} m',yearUnknown:'Anno di costruzione sconosciuto',year_built:'Anno di costruzione',year_opened:'Inaugurazione',year_mentioned:'Prima menzione',
   src_wd:'Wikidata',src_osm:'OpenStreetMap',src_text:'dal testo',bc:'a.C.',noText:'Nessuna descrizione disponibile.',fallbackNote:'Descrizione disponibile solo in tedesco.',
   routeApple:'Percorso in Apple Maps',routeGoogle:'Percorso in Google Maps',more:'Altro su Wikipedia'}
 };
@@ -171,7 +176,9 @@ function t(k, v) {
 
 let FOV = 42, hdgOff = 0;
 const MAXR = 2000;
-try { FOV = +localStorage.getItem('fov') || 42; hdgOff = +localStorage.getItem('off') || 0; } catch (e) {}
+try { FOV = +localStorage.getItem('cal2fov') || 42; hdgOff = +localStorage.getItem('cal2off') || 0; } catch (e) {}
+if (!(FOV >= 34 && FOV <= 60)) FOV = 42;
+if (!(Math.abs(hdgOff) <= 20)) hdgOff = 0;
 let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
 let rawCount = 0, osmCount = 0, frozenUntil = 0, applyT = null, lastGeoPos = null, rowPos = null, sheetSight = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
 
@@ -210,6 +217,7 @@ function applyStatic() {
   $('calReset').textContent = t('calReset'); $('calHint').textContent = t('calHint');
   $('fovR').value = FOV; $('offR').value = hdgOff;
   $('valFov').textContent = FOV + '°'; $('valOff').textContent = (hdgOff > 0 ? '+' : '') + hdgOff + '°';
+  calBadge();
   $('gear').setAttribute('aria-label', t('settings'));
   $('close').setAttribute('aria-label', t('close'));
   $('rad').setAttribute('aria-label', t('radius'));
@@ -235,7 +243,7 @@ async function start() {
   if (!navigator.geolocation) { status(t('noGeo')); return; }
   status(t('geoWait'));
   watchGeo(true);
-  setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 3000);
+  setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 6000);
   requestAnimationFrame(frame);
 }
 
@@ -251,11 +259,14 @@ function watchGeo(high) {
 
 function onOri(e) {
   let h = null;
-  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
-  else if (e.absolute || e.type === 'deviceorientationabsolute') { if (e.alpha != null) h = (360 - e.alpha) % 360; }
-  if (e.beta != null) { const dp = (e.beta - 90) - pitch; if (Math.abs(dp) > 1) pitch += dp * 0.12; }
-  if (h === null || manual) return;
-  if (heading === null) heading = h;
+  if (e.webkitCompassHeading != null) {
+    if (e.webkitCompassAccuracy != null && e.webkitCompassAccuracy < 0) return;
+    h = e.webkitCompassHeading;
+  } else if (e.absolute || e.type === 'deviceorientationabsolute') { if (e.alpha != null) h = (360 - e.alpha) % 360; }
+  if (e.beta != null && isFinite(e.beta)) { const dp = (e.beta - 90) - pitch; if (Math.abs(dp) > 1) pitch += dp * 0.12; }
+  if (h === null || !isFinite(h) || h < 0 || h > 360) return;
+  if (manual) { manual = false; $('manual').hidden = true; heading = h; return; }
+  if (heading === null || !isFinite(heading)) heading = h;
   else { const d = ((h - heading + 540) % 360) - 180; if (Math.abs(d) > 0.8) heading = (heading + d * 0.18 + 360) % 360; }
 }
 $('slider').oninput = e => { heading = +e.target.value; };
@@ -624,8 +635,9 @@ function buildList(vis) {
   });
 }
 
-function frame() {
-  if (heading !== null && Date.now() > frozenUntil) {
+function frameBody() {
+  if (!Number.isFinite(pitch)) pitch = 0;
+  if (heading !== null && Number.isFinite(heading) && Date.now() > frozenUntil) {
     if (mode === 'cam') {
       const ov = $('overlay'), W = ov.clientWidth, H = ov.clientHeight, lo = 112, hi = H - 110;
       const cap = Math.max(1, Math.floor((hi - lo) / ROWH));
@@ -655,6 +667,17 @@ function frame() {
     } else {
       for (const r of rows) r.ar.style.transform = 'rotate(' + (r.s.brg - heading - hdgOff) + 'deg)';
     }
+  }
+}
+
+let lastErr = '', diagT = 0;
+function frame() {
+  try { frameBody(); } catch (e) { lastErr = String(e && e.message || e); }
+  if (!$('settings').hidden && Date.now() - diagT > 400) {
+    diagT = Date.now();
+    const n = tags.filter(x => !x.el.hidden).length;
+    $('diag').textContent = t('diag', { h: heading === null ? '–' : Math.round(heading), p: Math.round(pitch), n, m: tags.length })
+      + (manual ? ', ' + t('manualOn') : '') + (lastErr ? ', Fehler: ' + lastErr : '');
   }
   requestAnimationFrame(frame);
 }
@@ -707,9 +730,10 @@ $('langSel').onchange = e => {
   applyStatic();
   if (pos) load();
 };
-$('fovR').oninput = e => { FOV = +e.target.value; $('valFov').textContent = FOV + '°'; try { localStorage.setItem('fov', FOV); } catch (err) {} assignRows(tags); };
-$('offR').oninput = e => { hdgOff = +e.target.value; $('valOff').textContent = (hdgOff > 0 ? '+' : '') + hdgOff + '°'; try { localStorage.setItem('off', hdgOff); } catch (err) {} };
-$('calReset').onclick = () => { FOV = 42; hdgOff = 0; try { localStorage.removeItem('fov'); localStorage.removeItem('off'); } catch (err) {} applyStatic(); assignRows(tags); };
+function calBadge() { $('gear').classList.toggle('cal', FOV !== 42 || hdgOff !== 0); }
+$('fovR').oninput = e => { FOV = +e.target.value; $('valFov').textContent = FOV + '°'; try { localStorage.setItem('cal2fov', FOV); } catch (err) {} calBadge(); assignRows(tags); };
+$('offR').oninput = e => { hdgOff = +e.target.value; $('valOff').textContent = (hdgOff > 0 ? '+' : '') + hdgOff + '°'; try { localStorage.setItem('cal2off', hdgOff); } catch (err) {} calBadge(); };
+$('calReset').onclick = () => { FOV = 42; hdgOff = 0; try { localStorage.removeItem('cal2fov'); localStorage.removeItem('cal2off'); } catch (err) {} applyStatic(); assignRows(tags); };
 document.addEventListener('touchstart', () => { frozenUntil = Date.now() + 1200; }, { passive: true });
 const unfreeze = () => { frozenUntil = Date.now() + 500; };
 document.addEventListener('touchend', unfreeze, { passive: true });
