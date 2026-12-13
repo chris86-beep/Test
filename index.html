@@ -109,7 +109,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <button type="button" id="saveDef"></button>
   <small id="saveHint"></small>
   <small id="diag"></small>
-  <small id="ver">Version 35</small>
+  <small id="ver">Version 36</small>
 </div>
 <div id="scrim"></div>
 
@@ -321,7 +321,7 @@ function elevFromEuler(b, g) {
   return Math.asin(Math.max(-1, Math.min(1, -Math.cos(b * r) * Math.cos(g * r)))) / r;
 }
 
-let androidAbs = false, compassSrc = '';
+let androidAbs = false, compassSrc = '', lastRaw = null, noise = 0, spikes = 0, posAcc = 0;
 function setPitch(p) {
   if (p === null || !isFinite(p)) return;
   const dp = p - pitch;
@@ -347,7 +347,13 @@ function onOri(e) {
   if (manual) { manual = false; $('manual').hidden = true; heading = h; return; }
   if (heading === null || !isFinite(heading)) { heading = h; return; }
   const d = ((h - heading + 540) % 360) - 180;
+  const dRaw = lastRaw === null ? 0 : ((h - lastRaw + 540) % 360) - 180;
+  lastRaw = h;
+  noise = noise * 0.97 + Math.abs(dRaw) * 0.03;   // mittlere Sprunghöhe zwischen zwei Messwerten (Diagnose)
   if (src === 'Android') {
+    // Ein einzelner Messwert, der weit weg liegt und auch vom vorigen Messwert weit weg ist, ist ein Ausreißer
+    // (Magnetfeld-Störung). Echte Drehungen ändern sich von Messwert zu Messwert nur um wenige Grad.
+    if (Math.abs(d) > 20 && Math.abs(dRaw) > 12) { spikes++; return; }
     // stärker glätten bei kleinen Schwankungen, schnell folgen bei großen Drehungen
     if (Math.abs(d) > 0.4) heading = (heading + d * Math.min(0.5, Math.max(0.08, Math.abs(d) / 30)) + 360) % 360;
   } else if (Math.abs(d) > 0.8) heading = (heading + d * 0.18 + 360) % 360;
@@ -356,7 +362,13 @@ function onOri(e) {
 function onPos(p) {
   const acc = p.coords.accuracy || 0;
   if (pos && acc > 300) return;   // sehr ungenauer Wert (z. B. nur über WLAN): bisherigen Standort behalten
-  pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  const fix = { lat: p.coords.latitude, lon: p.coords.longitude };
+  if (pos && acc > 25) {
+    // ungenauer Wert: nur ein Stück in seine Richtung gehen, damit Labels nicht hin und her springen
+    const k = Math.max(0.15, Math.min(1, 25 / acc));
+    pos = { lat: pos.lat + (fix.lat - pos.lat) * k, lon: pos.lon + (fix.lon - pos.lon) * k };
+  } else pos = fix;
+  posAcc = acc;
   if (!lastFetch && acc > 150 && Date.now() - geoStart < 8000) return;   // kurz auf einen genaueren Wert warten
   if (!lastFetch || geo(lastFetch, pos).d > 150) load();
   else updateGeo();
@@ -993,6 +1005,7 @@ function infoLine(s) {
 // Jeder Ort bekommt eine feste Zeile. Orte, deren Labels sich in der Blickrichtung überlappen würden,
 // bekommen verschiedene Zeilen. Das hängt nur von den Himmelsrichtungen ab und bleibt beim Drehen gleich.
 const ROWS = [3, 2, 4, 1, 5, 0, 6], ROWH = 84;
+const rowMemo = new Map();   // Ort -> zuletzt genutzte Zeile, damit Labels nicht die Zeile wechseln
 function assignRows(list) {
   const Wd = Math.max(320, innerWidth), done = [];
   for (const tg of list) {
@@ -1004,8 +1017,10 @@ function assignRows(list) {
       const dd = Math.abs(((s.brg - o.s.brg + 540) % 360) - 180);
       if (o.row >= 0 && dd < (tg.wdeg + o.wdeg) / 2 + 3) used.add(o.row);
     }
-    const r = ROWS.find(x => !used.has(x));
+    const key = s.osm || s.id || s.title, prev = rowMemo.get(key);
+    const r = prev !== undefined && prev >= 0 && !used.has(prev) ? prev : ROWS.find(x => !used.has(x));
     tg.row = r === undefined ? -1 : r;
+    if (tg.row >= 0) rowMemo.set(key, tg.row);
     done.push(tg);
   }
 }
@@ -1114,7 +1129,7 @@ function frame() {
     diagT = Date.now();
     const n = tags.filter(x => !x.el.hidden).length;
     $('diag').textContent = t('diag', { h: heading === null ? '–' : Math.round(heading), p: Math.round(pitch), n, m: tags.length })
-      + (compassSrc ? ', ' + compassSrc : '') + (manual ? ', ' + t('manualOn') : '') + (oriPerm && oriPerm !== 'granted' ? ', Kompass: ' + oriPerm : '') + ', OSM ' + Object.entries(ovpInfo).map(([k, v]) => k + ' ' + v).join(', ') + (lastErr ? ', Fehler: ' + lastErr : '');
+      + (compassSrc ? ', ' + compassSrc : '') + (manual ? ', ' + t('manualOn') : '') + ', Unruhe ' + noise.toFixed(1) + '°' + (spikes ? ', Ausreißer ' + spikes : '') + (posAcc ? ', GPS ±' + Math.round(posAcc) + ' m' : '') + (oriPerm && oriPerm !== 'granted' ? ', Kompass: ' + oriPerm : '') + ', OSM ' + Object.entries(ovpInfo).map(([k, v]) => k + ' ' + v).join(', ') + (lastErr ? ', Fehler: ' + lastErr : '');
   }
   requestAnimationFrame(frame);
 }
