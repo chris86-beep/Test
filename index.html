@@ -11,7 +11,7 @@
 html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #overlay{position:fixed;inset:0;pointer-events:none}
-.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:opacity .15s;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:opacity .15s;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer}
 .tag{display:flex;align-items:center;gap:9px}
 .tag[hidden]{display:none}
 .tag .txt{min-width:0}
@@ -105,7 +105,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 29</small>
+  <small id="ver">Version 30</small>
 </div>
 <div id="scrim"></div>
 
@@ -242,18 +242,35 @@ function applyStatic() {
   $('rad').setAttribute('aria-label', t('radius'));
 }
 
+let started = false, camStream = null, geoStart = 0;
+async function startCam() {
+  try {
+    if (camStream && camStream.getTracks) camStream.getTracks().forEach(tr => tr.stop());
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    $('cam').srcObject = camStream;
+    try { await $('cam').play(); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+// Nach einem App-Wechsel beendet iOS oft das Kamerabild: beim Zurückkehren neu starten
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !started) return;
+  setTimeout(() => {   // kurz warten, iOS gibt die Kamera oft von selbst wieder frei
+    const v = $('cam'), tr = camStream && camStream.getVideoTracks ? camStream.getVideoTracks()[0] : null;
+    if (!tr || tr.readyState === 'ended' || !v.videoWidth) startCam();
+    else v.play().catch(() => {});
+  }, 700);
+});
+
 async function start() {
+  if (started) return;   // doppeltes Antippen ignorieren
+  started = true;
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
       await DeviceOrientationEvent.requestPermission();
     }
   } catch (e) {}
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    $('cam').srcObject = s;
-  } catch (e) {
-    status(t('noCam'));
-  }
+  if (!(await startCam())) status(t('noCam'));
   $('start').hidden = true;
   $('ctl').hidden = false;
   $('gear').hidden = false;
@@ -261,7 +278,9 @@ async function start() {
   window.addEventListener('deviceorientation', onOri, true);
   if (!navigator.geolocation) { status(t('noGeo')); return; }
   status(t('geoWait'));
+  geoStart = Date.now();
   watchGeo(true);
+  setTimeout(() => { if (!lastFetch && pos) load(); }, 8000);   // nach 8 s auch mit ungenauem Standort laden
   setTimeout(() => { if (heading === null) { manual = true; heading = 0; $('manual').hidden = false; } }, 6000);
   requestAnimationFrame(frame);
 }
@@ -324,7 +343,10 @@ function onOri(e) {
 $('slider').oninput = e => { heading = +e.target.value; };
 
 function onPos(p) {
+  const acc = p.coords.accuracy || 0;
+  if (pos && acc > 300) return;   // sehr ungenauer Wert (z. B. nur über WLAN): bisherigen Standort behalten
   pos = { lat: p.coords.latitude, lon: p.coords.longitude };
+  if (!lastFetch && acc > 150 && Date.now() - geoStart < 8000) return;   // kurz auf einen genaueren Wert warten
   if (!lastFetch || geo(lastFetch, pos).d > 150) load();
   else updateGeo();
 }
@@ -367,7 +389,7 @@ function claimQid(cl, prop) {
 async function getJson(u, tries) {
   for (let i = 0; i <= tries; i++) {
     try {
-      const r = await fetch(u);
+      const r = await fetchT(u, 10000);
       if (r.ok) { const j = await r.json(); if (!j.error) return j; }
     } catch (e) {}
     await new Promise(res => setTimeout(res, 1500));
@@ -385,7 +407,7 @@ function ensureShops() {   // Läden erst laden, wenn sie eingeschaltet werden
   if (!catOn.shop || shopsLoaded || !pos || !lastFetch) return;
   shopsLoaded = true;
   const token = loadToken, ml = lang;
-  fetchPlaces(ml, true).then(sh => {
+  fetchPlaces(ml, true, token).then(sh => {
     if (token !== loadToken || !sh) { shopsLoaded = false; return; }
     mergePlaces(all, sh); all.sort((a, b) => a.d - b.d); apply(); rowPos = null;
   }).catch(() => { shopsLoaded = false; });
@@ -535,7 +557,7 @@ function osmYear(d) {
   return m ? { y: parseInt(m[1], 10), approx: /^[~?]|before|after|circa/i.test(d) } : null;
 }
 
-async function fetchPlaces(myLang, shops) {
+async function fetchPlaces(myLang, shops, tok) {
   const a = '(around:' + (shops ? 1000 : MAXR) + ',' + pos.lat + ',' + pos.lon + ')';
   const q = shops
     ? '[out:json][timeout:25];(nwr["amenity"~"^(cafe|restaurant|bar|pub|biergarten|ice_cream|fast_food)$"]["name"]' + a + ';nwr["shop"]["name"]' + a + ';);out tags center 200;'
@@ -548,8 +570,9 @@ async function fetchPlaces(myLang, shops) {
     + ');out tags center 250;';
   const ckey = 'ovpc|' + (shops ? 's' : 'o') + '|' + myLang + '|' + pos.lat.toFixed(3) + '|' + pos.lon.toFixed(3), label = shops ? 'Läden' : 'Orte';
   let j;
-  try { j = await ovp(q, label); }
+  try { j = await ovp(q, label, tok); }
   catch (e) {
+    if (e && e.message === STALE) throw e;
     // Server gestört: zuletzt gespeicherte Daten für diese Stelle verwenden
     try {
       const c = JSON.parse(localStorage.getItem(ckey) || 'null');
@@ -567,9 +590,28 @@ async function fetchPlaces(myLang, shops) {
       hours: tg.opening_hours || null, kind: tg.amenity || tg.shop || null
     };
   }).filter(Boolean);
-  try { localStorage.setItem(ckey, JSON.stringify({ t: Date.now(), v: res })); } catch (e) {}
+  cacheSave(ckey, { t: Date.now(), v: res });
   return res;
 }
+
+// Zwischenspeicher: höchstens 12 Stellen behalten, ältere und abgelaufene löschen, damit Einstellungen weiter gespeichert werden können
+function cachePrune(keep) {
+  try {
+    const ks = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('ovpc|')) ks.push(k); }
+    const ent = ks.map(k => { let t0 = 0; try { t0 = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return { k, t0 }; });
+    ent.sort((a, b) => b.t0 - a.t0);
+    ent.forEach((e, i) => { if (i >= keep || Date.now() - e.t0 > 7 * 864e5) localStorage.removeItem(e.k); });
+  } catch (e) {}
+}
+function cacheSave(k, v) {
+  const sv = JSON.stringify(v);
+  for (const keep of [11, 4, 0]) {
+    cachePrune(keep);
+    try { localStorage.setItem(k, sv); return; } catch (e) {}   // Speicher voll: mehr löschen und erneut versuchen
+  }
+}
+cachePrune(12);
 
 const normName = x => (x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 function mergePlaces(list, items) {
@@ -663,11 +705,11 @@ async function loadWiki(myLang) {
 }
 
 // Öffnungszeiten für Sehenswürdigkeiten nachladen, die zugleich Café/Laden/Museum sind: OSM-Einträge direkt am Ort
-async function fetchHoursNear(list) {
+async function fetchHoursNear(list, tok) {
   const L = list.filter(x => x.cat !== 'water' && !x.hours).slice(0, 30);
   if (!L.length) return 0;
   const q = '[out:json][timeout:25];(' + L.map(x => 'nwr["opening_hours"](around:45,' + x.lat + ',' + x.lon + ');').join('') + ');out tags center 150;';
-  const j = await ovp(q, 'Zeiten');
+  const j = await ovp(q, 'Zeiten', tok);
   let n = 0;
   for (const e of (j.elements || [])) {
     const tg = e.tags || {}, c = e.center || { lat: e.lat, lon: e.lon };
@@ -693,8 +735,8 @@ async function load() {
   const token = ++loadToken, myLang = lang;
   status(t('searching'));
   osmCount = 0;
-  const osmP = fetchPlaces(myLang).catch(() => null);
-  const shopP = catOn.shop ? fetchPlaces(myLang, true).catch(() => null) : null;
+  const osmP = fetchPlaces(myLang, false, token).catch(() => null);
+  const shopP = catOn.shop ? fetchPlaces(myLang, true, token).catch(() => null) : null;
   shopsLoaded = !!shopP;
   let list = [], wikiOk = true;
   try { list = await loadWiki(myLang); } catch (e) { wikiOk = false; }
@@ -706,7 +748,7 @@ async function load() {
   }
   all = list;
   if (list.length) apply();
-  fetchHoursNear(list).then(n => { if (n && token === loadToken) { apply(); rowPos = null; } }).catch(() => {});
+  fetchHoursNear(list, token).then(n => { if (n && token === loadToken) { apply(); rowPos = null; } }).catch(() => {});
   const en = enrich(list, myLang, token);
   const items = await osmP;
   if (token !== loadToken) return;
@@ -741,41 +783,35 @@ function guessYear(text) {
   return null;
 }
 
-// Overpass: Anfragen nacheinander (der öffentliche Server lehnt mehrere gleichzeitige ab), mit zweitem Server und Wiederholung
+// Overpass: Anfragen nacheinander (die öffentlichen Server lehnen viele gleichzeitige ab), bei Störung der nächste Server.
+// Anfragen eines inzwischen veralteten Ladevorgangs (tok) werden übersprungen.
 const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const ovpInfo = {};
 let ovpQ = Promise.resolve(), ovpLast = 0;
 const sleep = ms => new Promise(res => setTimeout(res, ms));
-function ovp(q, label, ms) {
+const STALE = 'stale';
+function ovp(q, label, tok) {
   const run = async () => {
+    const stale = () => tok != null && tok !== loadToken;
+    if (stale()) throw new Error(STALE);
+    const gap = ovpLast + 2500 - Date.now();
+    if (gap > 0) await sleep(gap);   // kleine Pause zwischen Anfragen, die Server begrenzen die Rate
     let last = '';
     const errs = [];
-    const gap = ovpLast + 2500 - Date.now();
-    if (gap > 0) await sleep(gap);   // kleine Pause zwischen Anfragen, der Server begrenzt die Rate
-    for (let round = 0; round < 1; round++) {
-      for (const base of OVP) {
-        try {
-          // POST, damit lange Anfragen nicht an der URL-Länge scheitern
-          const c = new AbortController(), id = setTimeout(() => c.abort(), ms || 12000);
-          let r, txt;
-          try {
-            // Runde 1: GET (wie bisher bewährt), Runde 2: POST
-            r = round === 0
-              ? await fetch(base + '?data=' + encodeURIComponent(q), { signal: c.signal })
-              : await fetch(base, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: c.signal });
-            txt = await r.text();
-          } finally { clearTimeout(id); }
-          let j = null;
-          try { j = JSON.parse(txt); } catch (e) {}
-          if (r.ok && j && Array.isArray(j.elements)) { ovpInfo[label] = j.elements.length; ovpLast = Date.now(); return j; }
-          const plain = txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-          const ei = plain.search(/Error|error/);
-          last = 'HTTP ' + r.status + ' ' + (j ? String(j.remark || '') : (ei >= 0 ? plain.slice(ei, ei + 130) : plain.slice(-90)));
-          errs.push(base.replace(/^https:\/\/([^/]+).*/, '$1').split('.')[0] + ': ' + last);
-        } catch (e) { last = String((e && e.name) || e); }
-        await sleep(600);
-      }
-      await sleep(2500);
+    for (const base of OVP) {
+      if (stale()) throw new Error(STALE);
+      try {
+        const r = await fetchT(base + '?data=' + encodeURIComponent(q), 12000);
+        const txt = await r.text();
+        let j = null;
+        try { j = JSON.parse(txt); } catch (e) {}
+        if (r.ok && j && Array.isArray(j.elements)) { ovpInfo[label] = j.elements.length; ovpLast = Date.now(); return j; }
+        const plain = txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        const ei = plain.search(/error/i);
+        last = 'HTTP ' + r.status + ' ' + (j ? String(j.remark || '') : (ei >= 0 ? plain.slice(ei, ei + 130) : plain.slice(-90)));
+      } catch (e) { last = String((e && e.name) || e); }
+      errs.push(base.replace(/^https:\/\/([^/]+).*/, '$1').split('.')[0] + ': ' + last);
+      await sleep(600);
     }
     ovpLast = Date.now();
     ovpInfo[label] = 'Fehler (' + errs.length + ' Server) ' + (errs[0] || last).slice(0, 70);
