@@ -67,6 +67,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #links a{display:block}
 #list{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 72px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);overflow:auto;padding:0 14px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer}
+.row .thumb{flex:none;margin-left:auto;width:64px;height:64px;object-fit:cover;border-radius:8px;background:#1c232d}
+.row > span:nth-child(2){min-width:0}
 .row b{display:block;font-size:15px;line-height:1.25}
 .row small{display:block;font-size:13px;color:var(--muted)}
 .row{border-left:6px solid var(--c,#9aa7b4)}
@@ -99,7 +101,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 26</small>
+  <small id="ver">Version 28</small>
 </div>
 <div id="scrim"></div>
 
@@ -207,7 +209,7 @@ function geo(a, b) {
 const status = s => { $('status').textContent = s; };
 const fmtYear = y => y < 0 ? Math.abs(y) + ' ' + t('bc') : String(y);
 function yearText(s) {
-  if (s.year == null) return t('yearUnknown');
+  if (s.year == null) return '';   // unbekannte Baujahre werden nicht angezeigt
   return t('year_' + s.yearKind) + ' ' + (s.yearApprox ? 'ca. ' : '') + fmtYear(s.year) + ' (' + t('src_' + s.yearSrc) + ')';
 }
 
@@ -839,7 +841,8 @@ function infoLine(s) {
   }
   const st = s.hours ? openState(s.hours) : null;
   if (s.cat === 'shop') return st ? st.text : '';
-  return st ? yearText(s) + ' · ' + st.text : yearText(s);
+  const yt = yearText(s);
+  return st ? (yt ? yt + ' · ' : '') + st.text : yt;
 }
 
 // Jeder Ort bekommt eine feste Zeile. Orte, deren Labels sich in der Blickrichtung überlappen würden,
@@ -901,6 +904,12 @@ function buildList(vis) {
     const b = document.createElement('b'); b.textContent = x.title;
     const m = document.createElement('small'); m.textContent = [infoLine(x), t('away', { n: Math.round(x.d) })].filter(Boolean).join(', ');
     tx.append(b, m); el.append(ar, tx);
+    if (x.img) {   // kleines Vorschaubild rechts (verkleinerte Wikimedia-Version, spart Daten)
+      const im = document.createElement('img'); im.className = 'thumb'; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+      im.src = x.img.replace(/\/\d+px-/, '/160px-');
+      im.onerror = () => { if (im.src !== x.img) im.src = x.img; else im.remove(); };
+      el.append(im);
+    }
     el.onclick = () => openSheet(x);
     $('list').append(el);
     return { s: x, ar, mEl: m };
