@@ -49,7 +49,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #ctl button,#ctl select,#settings select{background:rgba(16,21,28,.88);color:var(--text);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:11px 14px;font:600 15px system-ui,sans-serif;min-height:44px}
 #gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;z-index:6;width:56px;height:56px;border-radius:50%;background:rgba(16,21,28,.88);border:1px solid rgba(255,255,255,.28);color:var(--text);padding:0;cursor:pointer}
 #gear svg{position:absolute;top:0;left:0;right:0;bottom:0;margin:auto;width:30px;height:30px}
-#settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted);max-height:calc(100vh - 140px);overflow:auto}
+#settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:12px;left:12px;width:auto;max-width:420px;margin-left:auto;box-sizing:border-box;overscroll-behavior:contain;z-index:6;background:var(--ink);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:14px;color:var(--muted);max-height:calc(100vh - 140px);max-height:calc(100dvh - 150px);overflow:auto}
+#diag{display:block;min-height:5.2em;word-break:break-word}
 #settings small{font-size:12px;color:var(--muted)}
 #cats{border:0;padding:0;margin:6px 0 0;display:grid;gap:2px}
 #cats legend{color:var(--muted);font-size:14px;padding:0;margin-bottom:4px}
@@ -91,7 +92,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 21</small>
+  <small id="ver">Version 22</small>
 </div>
 
 <div id="start">
@@ -683,13 +684,17 @@ function ovp(q, label, ms) {
           const c = new AbortController(), id = setTimeout(() => c.abort(), ms || 20000);
           let r, txt;
           try {
-            r = await fetch(base, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: c.signal });
+            // Runde 1: GET (wie bisher bewährt), Runde 2: POST
+            r = round === 0
+              ? await fetch(base + '?data=' + encodeURIComponent(q), { signal: c.signal })
+              : await fetch(base, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: c.signal });
             txt = await r.text();
           } finally { clearTimeout(id); }
           let j = null;
           try { j = JSON.parse(txt); } catch (e) {}
           if (r.ok && j && Array.isArray(j.elements)) { ovpInfo[label] = j.elements.length; return j; }
-          last = 'HTTP ' + r.status + (j ? ' ' + String(j.remark || '').slice(0, 60) : ' ' + txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70));
+          const em = /<remark>([\s\S]*?)<\/remark>/.exec(txt) || /(runtime error[^<]*|Error[^<]{0,120}|Too many[^<]*|rate_limit[^<]*)/i.exec(txt);
+          last = 'HTTP ' + r.status + ' ' + (j ? String(j.remark || '') : (em ? em[1] : txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(-90))).slice(0, 110);
         } catch (e) { last = String((e && e.name) || e); }
         await sleep(600);
       }
