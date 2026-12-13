@@ -1,0 +1,183 @@
+# Erzeugt einmal pro Woche die OpenStreetMap-Daten für Deutschland, Österreich und die Schweiz
+# und veröffentlicht sie zusammen mit der App auf GitHub Pages.
+# Die App braucht dadurch keine fremden Overpass-Server mehr (nur noch als Ersatz außerhalb dieses Gebiets).
+name: OSM-Daten und Seite
+
+on:
+  push:
+    branches: [main]          # neue App-Version hochgeladen: Seite neu veröffentlichen (Daten bleiben)
+  schedule:
+    - cron: '17 2 * * 1'      # jeden Montag 02:17 UTC: Daten neu erzeugen
+  workflow_dispatch:          # von Hand starten (Actions-Reiter, "Run workflow")
+    inputs:
+      daten:
+        description: 'OSM-Daten neu erzeugen'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  daten:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.daten)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Werkzeug installieren
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+
+      - name: DACH-Daten von Geofabrik laden (ca. 6 GB)
+        run: |
+          curl -fL --retry 3 --retry-delay 30 -o dach.osm.pbf https://download.geofabrik.de/europe/dach/dach-latest.osm.pbf \
+          || curl -fL --retry 3 --retry-delay 30 -o dach.osm.pbf https://download.geofabrik.de/europe/dach-latest.osm.pbf
+          ls -lh dach.osm.pbf
+
+      - name: Sehenswürdigkeiten, Cafés und Läden herausfiltern
+        run: |
+          osmium tags-filter dach.osm.pbf \
+            nwr/tourism=attraction,museum,gallery,viewpoint,artwork \
+            nwr/historic=monument,memorial,castle,ruins,church,city_gate,tower,fort,manor,building,archaeological_site,wayside_cross,wayside_shrine \
+            nwr/amenity=place_of_worship,fountain,cafe,restaurant,bar,pub,biergarten,ice_cream,fast_food \
+            nwr/man_made=tower,lighthouse,windmill,watermill \
+            nwr/shop nwr/start_date \
+            -o gefiltert.osm.pbf --overwrite
+          rm dach.osm.pbf
+          osmium export gefiltert.osm.pbf -f geojsonseq -x print_record_separator=false \
+            --add-unique-id=type_id -o orte.geojsonseq --overwrite
+          ls -lh gefiltert.osm.pbf orte.geojsonseq
+
+      - name: Kacheln bauen
+        run: |
+          cat > osm_kacheln.py <<'PY'
+          # Baut aus dem gefilterten OSM-Export (GeoJSON-Zeilen) kleine Kachel-Dateien für die App.
+          # Aufruf: python3 osm_kacheln.py orte.geojsonseq osm
+          import json, math, os, sys, datetime
+
+          FOOD = {'cafe', 'restaurant', 'bar', 'pub', 'biergarten', 'ice_cream', 'fast_food'}
+          HIST_CASTLE = {'castle', 'fort', 'manor', 'ruins', 'city_gate'}
+          HIST_MON = {'monument', 'memorial', 'wayside_cross', 'wayside_shrine', 'archaeological_site'}
+          MM_BUILD = {'tower', 'lighthouse', 'windmill', 'watermill'}
+          STEP = 25  # 0,04 Grad je Kachel (ca. 4,4 x 3 km), damit auch Großstadt-Kacheln klein bleiben
+
+          def classify(t):  # entspricht classifyOsm() in der App
+              am, hi, to, mm = t.get('amenity'), t.get('historic'), t.get('tourism'), t.get('man_made')
+              if am == 'place_of_worship' or hi == 'church': return 'church'
+              if to in ('museum', 'gallery'): return 'museum'
+              if hi in HIST_CASTLE: return 'castle'
+              if hi in HIST_MON or to == 'artwork' or am == 'fountain': return 'monument'
+              if hi in ('building', 'tower') or mm in MM_BUILD: return 'building'
+              if to in ('attraction', 'viewpoint'): return 'other'
+              if am in FOOD or t.get('shop'): return 'shop'
+              return None
+
+          def point(g):  # einfacher Mittelpunkt der Geometrie
+              ty, c = g.get('type'), g.get('coordinates')
+              if not c: return None
+              if ty == 'Point': pts = [c]
+              elif ty == 'LineString': pts = c
+              elif ty == 'Polygon': pts = c[0]
+              elif ty == 'MultiPolygon': pts = max((p[0] for p in c), key=len)
+              elif ty == 'MultiLineString': pts = max(c, key=len)
+              else: return None
+              if len(pts) > 1 and pts[0] == pts[-1]: pts = pts[:-1]
+              lon = sum(p[0] for p in pts) / len(pts); lat = sum(p[1] for p in pts) / len(pts)
+              return lat, lon
+
+          def main(src, out):
+              tiles, n, seen, cov = {}, 0, set(), set()
+              with open(src, encoding='utf-8') as f:
+                  for line in f:
+                      line = line.strip().lstrip('\x1e')
+                      if not line: continue
+                      try: ft = json.loads(line)
+                      except ValueError: continue
+                      t = ft.get('properties') or {}
+                      name = t.get('name')
+                      if not name: continue
+                      cat = classify(t)
+                      if not cat and not (t.get('wikidata') and t.get('start_date')): continue
+                      oid = str(ft.get('id') or '')
+                      if oid[:1] == 'a' and oid[1:].isdigit():   # Flächen-ID zurück in Weg/Relation umrechnen
+                          k = int(oid[1:]); oid = ('w%d' % (k // 2)) if k % 2 == 0 else ('r%d' % (k // 2))
+                      if oid in seen: continue   # geschlossene Wege kommen als Linie und als Fläche
+                      seen.add(oid)
+                      p = point(ft.get('geometry') or {})
+                      if not p: continue
+                      lat, lon = p
+                      names = {k: t['name:' + k] for k in ('en', 'it') if t.get('name:' + k) and t['name:' + k] != name}
+                      kind = t.get('amenity') if t.get('amenity') in FOOD else (t.get('shop') or '')
+                      rec = [round(lat, 5), round(lon, 5), name, cat or '', kind,
+                             t.get('start_date') or t.get('construction_date') or '',
+                             t.get('opening_hours') or '', t.get('wikidata') or '', oid]
+                      if names: rec.append(names)
+                      key = '%d_%d' % (math.floor(lat * STEP), math.floor(lon * STEP))
+                      tiles.setdefault(key, []).append(rec)
+                      cov.add('%d_%d' % (math.floor(lat), math.floor(lon)))
+                      n += 1
+              os.makedirs(os.path.join(out, 't'), exist_ok=True)
+              size, biggest = 0, 0
+              for key, recs in tiles.items():
+                  pth = os.path.join(out, 't', key + '.json')
+                  with open(pth, 'w', encoding='utf-8') as f:
+                      json.dump({'v': 1, 'd': recs}, f, ensure_ascii=False, separators=(',', ':'))
+                  sz = os.path.getsize(pth); size += sz; biggest = max(biggest, sz)
+              meta = {'v': 1, 'step': STEP, 'date': datetime.date.today().isoformat(), 'count': n,
+                      'cov': sorted(cov), 'n_tiles': len(tiles), 'src': '© OpenStreetMap-Mitwirkende, ODbL, über Geofabrik'}
+              with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
+                  json.dump(meta, f, ensure_ascii=False, separators=(',', ':'))
+              print('Orte:', n, 'Kacheln:', len(tiles), 'Größe MB:', round(size / 1e6, 1), 'größte Kachel KB:', round(biggest / 1e3))
+              if n < 1000 and os.environ.get('MIN_CHECK', '1') == '1':
+                  sys.exit('Zu wenige Orte, vermutlich ist beim Download oder Filtern etwas schiefgegangen.')
+
+          if __name__ == '__main__':
+              main(sys.argv[1], sys.argv[2])
+          PY
+          python3 osm_kacheln.py orte.geojsonseq osm
+          du -sh osm
+
+      - name: Daten als Release speichern
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar czf osm-daten.tar.gz osm
+          gh release view osm-daten -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create osm-daten -R "$GITHUB_REPOSITORY" --title "OSM-Daten" \
+                 --notes "Automatisch erzeugt. Daten © OpenStreetMap-Mitwirkende, ODbL."
+          gh release upload osm-daten osm-daten.tar.gz --clobber -R "$GITHUB_REPOSITORY"
+
+  seite:
+    needs: daten
+    if: ${{ !cancelled() && needs.daten.result != 'failure' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Seite zusammenstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          rsync -a --exclude .git --exclude .github --exclude _site ./ _site/
+          if gh release download osm-daten -p osm-daten.tar.gz -R "$GITHUB_REPOSITORY"; then
+            tar xzf osm-daten.tar.gz -C _site
+            echo "OSM-Daten eingebunden: $(du -sh _site/osm | cut -f1)"
+          else
+            echo "Noch keine OSM-Daten vorhanden, die App nutzt vorerst Overpass."
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

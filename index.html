@@ -105,7 +105,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     </div>
   </details>
   <small id="diag"></small>
-  <small id="ver">Version 30</small>
+  <small id="ver">Version 31</small>
 </div>
 <div id="scrim"></div>
 
@@ -389,7 +389,7 @@ function claimQid(cl, prop) {
 async function getJson(u, tries) {
   for (let i = 0; i <= tries; i++) {
     try {
-      const r = await fetchT(u, 10000);
+      const r = await fetchT(u, 10000, WM_HDR);
       if (r.ok) { const j = await r.json(); if (!j.error) return j; }
     } catch (e) {}
     await new Promise(res => setTimeout(res, 1500));
@@ -557,7 +557,76 @@ function osmYear(d) {
   return m ? { y: parseInt(m[1], 10), approx: /^[~?]|before|after|circa/i.test(d) } : null;
 }
 
+// ---- Eigene OSM-Kacheln: einmal pro Woche per GitHub Actions aus Geofabrik-Daten erzeugt (DACH).
+// Außerhalb des abgedeckten Gebiets oder ohne Kacheln fragt die App wie bisher Overpass.
+let tileMeta;   // undefined = noch nicht geladen, null = keine Kacheln vorhanden
+const tileMem = new Map();
+async function loadMeta() {
+  if (tileMeta !== undefined) return tileMeta;
+  try {
+    const r = await fetchT('osm/meta.json', 8000);
+    tileMeta = r.ok ? await r.json() : null;
+    if (tileMeta && !(tileMeta.step > 0 && Array.isArray(tileMeta.cov))) tileMeta = null;
+    try { if (tileMeta) localStorage.setItem('osmMeta', JSON.stringify(tileMeta)); } catch (e) {}
+  } catch (e) {
+    // kein Netz: zuletzt bekannte Angaben verwenden, beim nächsten Mal erneut versuchen
+    try { const m = JSON.parse(localStorage.getItem('osmMeta') || 'null'); if (m) return m; } catch (e2) {}
+    return null;
+  }
+  return tileMeta;
+}
+function covered(m, p) {
+  const c = new Set(m.cov);
+  for (const dl of [-0.05, 0, 0.05]) for (const dn of [-0.07, 0, 0.07])
+    if (c.has(Math.floor(p.lat + dl) + '_' + Math.floor(p.lon + dn))) return true;
+  return false;
+}
+async function tileRecs(m, p, r, myLang) {
+  const st = m.step, dLat = r / 111320, dLon = r / (111320 * Math.cos(p.lat * rad)), keys = [];
+  for (let y = Math.floor((p.lat - dLat) * st); y <= Math.floor((p.lat + dLat) * st); y++)
+    for (let x = Math.floor((p.lon - dLon) * st); x <= Math.floor((p.lon + dLon) * st); x++) keys.push(y + '_' + x);
+  const out = [];
+  let fails = 0;
+  await Promise.all(keys.map(async k => {
+    let d = tileMem.get(k);
+    const ck = 'ovpc|t|' + m.date + '|' + k;
+    if (!d) {
+      try {
+        const res = await fetchT('osm/t/' + k + '.json?d=' + encodeURIComponent(m.date), 10000);
+        if (res.status === 404) d = [];   // leere Kachel (Wald, Feld)
+        else if (res.ok) { d = (await res.json()).d || []; cacheSave(ck, { t: Date.now(), v: d }); }
+        else throw new Error('HTTP ' + res.status);
+      } catch (e) {
+        let c = null;
+        try { c = JSON.parse(localStorage.getItem(ck) || 'null'); } catch (e2) {}
+        if (!c) { fails++; return; }   // nicht erreichbar und nicht gespeichert (oft eine leere Kachel)
+        d = c.v;
+      }
+      tileMem.set(k, d);
+    }
+    for (const a of d) {
+      const g = geo(p, { lat: a[0], lon: a[1] });
+      if (g.d > r) continue;
+      const oid = a[8] || '';
+      out.push({
+        type: { n: 'node', w: 'way', r: 'relation' }[oid[0]] || 'node', id: oid.slice(1), lat: a[0], lon: a[1],
+        name: (a[9] && a[9][myLang]) || a[2], qid: a[7] || null, date: a[5] || null, desc: '',
+        cat: a[3] || null, kind: a[4] || null, hours: a[6] || null
+      });
+    }
+  }));
+  if (fails === keys.length) throw new Error('Kacheln nicht erreichbar');
+  return out;
+}
+
 async function fetchPlaces(myLang, shops, tok) {
+  const m = await loadMeta();
+  if (m && covered(m, pos)) {
+    const recs = await tileRecs(m, pos, shops ? 1000 : MAXR, myLang);
+    const res = recs.filter(x => shops ? x.cat === 'shop' : x.cat !== 'shop');
+    ovpInfo[shops ? 'Läden' : 'Orte'] = res.length + ' (Daten ' + m.date + ')';
+    return res;
+  }
   const a = '(around:' + (shops ? 1000 : MAXR) + ',' + pos.lat + ',' + pos.lon + ')';
   const q = shops
     ? '[out:json][timeout:25];(nwr["amenity"~"^(cafe|restaurant|bar|pub|biergarten|ice_cream|fast_food)$"]["name"]' + a + ';nwr["shop"]["name"]' + a + ';);out tags center 200;'
@@ -594,24 +663,29 @@ async function fetchPlaces(myLang, shops, tok) {
   return res;
 }
 
-// Zwischenspeicher: höchstens 12 Stellen behalten, ältere und abgelaufene löschen, damit Einstellungen weiter gespeichert werden können
-function cachePrune(keep) {
+// Zwischenspeicher: höchstens 40 Einträge (Stellen bzw. Kacheln) behalten, ältere und abgelaufene löschen, damit Einstellungen weiter gespeichert werden können
+function cacheIdx() { try { return JSON.parse(localStorage.getItem('ovpcIdx') || '{}') || {}; } catch (e) { return {}; } }
+function cachePrune(keep) {   // nutzt ein kleines Verzeichnis mit Zeitstempeln, statt alle Einträge zu lesen
   try {
-    const ks = [];
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('ovpc|')) ks.push(k); }
-    const ent = ks.map(k => { let t0 = 0; try { t0 = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return { k, t0 }; });
-    ent.sort((a, b) => b.t0 - a.t0);
-    ent.forEach((e, i) => { if (i >= keep || Date.now() - e.t0 > 7 * 864e5) localStorage.removeItem(e.k); });
+    const ix = cacheIdx(), now = Date.now();
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('ovpc|') && !(k in ix)) ix[k] = 0; }
+    const ks = Object.keys(ix).sort((x, y) => ix[y] - ix[x]);
+    ks.forEach((k, i) => { if (i >= keep || now - ix[k] > 7 * 864e5) { localStorage.removeItem(k); delete ix[k]; } });
+    localStorage.setItem('ovpcIdx', JSON.stringify(ix));
   } catch (e) {}
 }
 function cacheSave(k, v) {
   const sv = JSON.stringify(v);
-  for (const keep of [11, 4, 0]) {
+  for (const keep of [39, 12, 0]) {
     cachePrune(keep);
-    try { localStorage.setItem(k, sv); return; } catch (e) {}   // Speicher voll: mehr löschen und erneut versuchen
+    try {
+      localStorage.setItem(k, sv);
+      const ix = cacheIdx(); ix[k] = Date.now(); localStorage.setItem('ovpcIdx', JSON.stringify(ix));
+      return;
+    } catch (e) {}   // Speicher voll: mehr löschen und erneut versuchen
   }
 }
-cachePrune(12);
+cachePrune(40);
 
 const normName = x => (x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 function mergePlaces(list, items) {
@@ -708,8 +782,22 @@ async function loadWiki(myLang) {
 async function fetchHoursNear(list, tok) {
   const L = list.filter(x => x.cat !== 'water' && !x.hours).slice(0, 30);
   if (!L.length) return 0;
-  const q = '[out:json][timeout:25];(' + L.map(x => 'nwr["opening_hours"](around:45,' + x.lat + ',' + x.lon + ');').join('') + ');out tags center 150;';
-  const j = await ovp(q, 'Zeiten', tok);
+  let j;
+  const m = await loadMeta();
+  if (m && covered(m, pos)) {
+    // aus den eigenen Kacheln: Einträge mit Öffnungszeiten, in Overpass-Form gebracht
+    j = { elements: (await tileRecs(m, pos, MAXR + 60, lang)).filter(x => x.hours).map(x => ({
+      lat: x.lat, lon: x.lon,
+      tags: { opening_hours: x.hours, name: x.name, wikidata: x.qid || undefined,
+        amenity: FOOD.test(x.kind || '') ? x.kind : undefined,
+        shop: x.cat === 'shop' && !FOOD.test(x.kind || '') ? (x.kind || 'yes') : undefined,
+        tourism: x.cat === 'museum' ? 'museum' : undefined }
+    })) };
+    ovpInfo.Zeiten = j.elements.length;
+  } else {
+    const q = '[out:json][timeout:25];(' + L.map(x => 'nwr["opening_hours"](around:45,' + x.lat + ',' + x.lon + ');').join('') + ');out tags center 150;';
+    j = await ovp(q, 'Zeiten', tok);
+  }
   let n = 0;
   for (const e of (j.elements || [])) {
     const tg = e.tags || {}, c = e.center || { lat: e.lat, lon: e.lon };
@@ -822,11 +910,13 @@ function ovp(q, label, tok) {
   return p;
 }
 
-function fetchT(u, ms) {
+function fetchT(u, ms, headers) {
   const c = new AbortController();
   const id = setTimeout(() => c.abort(), ms);
-  return fetch(u, { signal: c.signal }).finally(() => clearTimeout(id));
+  return fetch(u, headers ? { signal: c.signal, headers } : { signal: c.signal }).finally(() => clearTimeout(id));
 }
+// Wikimedia bittet Apps, sich mit Namen und Adresse zu melden (im Browser über Api-User-Agent)
+const WM_HDR = { 'Api-User-Agent': 'SehenswuerdigkeitenKamera/1.0 (https://chris86-beep.github.io/Test/)' };
 
 async function enrich(list, myLang, token) {
   const alive = () => token === loadToken && myLang === lang;
@@ -844,7 +934,7 @@ async function enrich(list, myLang, token) {
       try {
         const u = 'https://' + myLang + '.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=extracts&exintro=1&explaintext=1&exchars=800&exlimit=max&titles='
           + encodeURIComponent(withT.map(s => s.localTitle).join('|'));
-        const q = (await (await fetchT(u, 10000)).json()).query || {};
+        const q = (await (await fetchT(u, 10000, WM_HDR)).json()).query || {};
         const norm = {}, red = {}, byTitle = {};
         (q.normalized || []).forEach(n => { norm[n.from] = n.to; });
         (q.redirects || []).forEach(r => { red[r.from] = r.to; });
