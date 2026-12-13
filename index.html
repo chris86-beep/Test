@@ -67,7 +67,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <option value="it">Italiano</option>
   </select>
   <fieldset id="cats"></fieldset>
-  <small id="ver">Version 12</small>
+  <small id="ver">Version 13</small>
 </div>
 
 <div id="start">
@@ -154,7 +154,7 @@ function t(k, v) {
 
 const HFOV = 60, MAXR = 2000;
 let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
-let rawCount = 0, osmCount = 0, frozenUntil = 0, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
+let rawCount = 0, osmCount = 0, frozenUntil = 0, applyT = null, lastGeoPos = null, rowPos = null, sheetSight = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
 
 const R = 6371000, rad = Math.PI / 180;
 function geo(a, b) {
@@ -223,7 +223,7 @@ function watchGeo(high) {
     if (err.code === 1) status(t('geo1') + framed);
     else if (high) { status(t('geoRetry', { c: err.code })); watchGeo(false); }
     else status(t('geoFail', { c: err.code }) + framed);
-  }, { enableHighAccuracy: high, maximumAge: 10000, timeout: 20000 });
+  }, { enableHighAccuracy: high, maximumAge: 2000, timeout: 20000 });
 }
 
 function onOri(e) {
@@ -240,6 +240,21 @@ $('slider').oninput = e => { heading = +e.target.value; };
 function onPos(p) {
   pos = { lat: p.coords.latitude, lon: p.coords.longitude };
   if (!lastFetch || geo(lastFetch, pos).d > 150) load();
+  else updateGeo();
+}
+
+// Live-Aktualisierung: Entfernung und Richtung aller Orte mit jeder neuen GPS-Position neu berechnen
+function updateGeo() {
+  if (!all.length) return;
+  if (lastGeoPos && geo(lastGeoPos, pos).d < 4) return;
+  lastGeoPos = { ...pos };
+  for (const s of all) { const g = geo(pos, s); s.d = g.d; s.brg = g.brg; }
+  all.sort((a, b) => a.d - b.d);
+  apply();
+  for (const tg of tags) tg.mEl.textContent = t('away', { n: Math.round(tg.s.d) });
+  for (const r of rows) r.mEl.textContent = [infoLine(r.s), t('away', { n: Math.round(r.s.d) })].filter(Boolean).join(', ');
+  if (!rowPos || geo(rowPos, pos).d > 15) { rowPos = { ...pos }; assignRows(tags); }
+  if (sheetSight && !$('sheet').hidden) $('sMeta').textContent = [infoLine(sheetSight), t('away', { n: Math.round(sheetSight.d) })].filter(Boolean).join(', ');
 }
 
 function claimYear(cl, prop) {
@@ -445,6 +460,7 @@ async function load() {
   if (items) { osmCount = items.length; mergePlaces(list, items); list.sort((a, b) => a.d - b.d); }
   if (!wikiOk && !items) { status(t('loadErr')); return; }
   apply();
+  lastGeoPos = null; rowPos = null;
   await en;
 }
 
@@ -504,8 +520,12 @@ async function enrich(list, myLang, token) {
 
 function apply() {
   const vis = all.filter(x => x.d <= radius && catOn[x.cat || 'other']);
-  const key = lang + '|' + radius + '|' + vis.map(x => (x.osm || x.id) + ':' + infoLine(x) + ':' + Math.round(x.d / 10) + ':' + (x.text || '').length).join(';');
-  if (key !== lastKey) { lastKey = key; build(vis.slice(0, 15)); buildList(vis); }
+  const key = lang + '|' + radius + '|' + vis.map(x => (x.osm || x.id) + ':' + infoLine(x) + ':' + (x.text || '').length).join(';');
+  if (key !== lastKey) {
+    // nicht mitten im Antippen neu aufbauen
+    if (Date.now() < frozenUntil) { clearTimeout(applyT); applyT = setTimeout(apply, 900); }
+    else { lastKey = key; build(vis.slice(0, 15)); buildList(vis); }
+  }
   const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
   status(vis.length ? t('found', { n: vis.length, r }) : t('none', { r }) + (all.length ? '' : ' ' + t('raw', { a: rawCount, b: all.length, c: osmCount })));
 }
@@ -555,7 +575,7 @@ function build(list) {
     el.append(m);
     el.onclick = () => openSheet(s);
     $('overlay').append(el);
-    return { s, el, w: 0, h: 0, rel: 0, row: -1, wdeg: 0 };
+    return { s, el, mEl: m, w: 0, h: 0, rel: 0, row: -1, wdeg: 0 };
   });
   assignRows(tags);
 }
@@ -571,7 +591,7 @@ function buildList(vis) {
     tx.append(b, m); el.append(ar, tx);
     el.onclick = () => openSheet(x);
     $('list').append(el);
-    return { s: x, ar };
+    return { s: x, ar, mEl: m };
   });
 }
 
@@ -608,6 +628,7 @@ function frame() {
 }
 
 function openSheet(s) {
+  sheetSight = s;
   $('sTitle').textContent = s.title;
   $('sMeta').textContent = [infoLine(s), t('away', { n: Math.round(s.d) })].filter(Boolean).join(', ');
   const im = $('sImg');
@@ -636,7 +657,7 @@ function openSheet(s) {
   $('sheet').hidden = false;
 }
 
-$('close').onclick = () => { $('sheet').hidden = true; };
+$('close').onclick = () => { $('sheet').hidden = true; sheetSight = null; };
 $('go').onclick = start;
 $('rad').onchange = e => { radius = +e.target.value; apply(); };
 $('modeBtn').onclick = () => {
