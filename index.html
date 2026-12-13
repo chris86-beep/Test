@@ -11,7 +11,7 @@
 html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #overlay{position:fixed;inset:0;pointer-events:none}
-.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;transition:left .15s ease-out,top .15s ease-out,opacity .15s;background:rgba(16,21,28,.8);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:7px 11px;width:max-content;max-width:62vw;text-align:left;color:var(--text);font:inherit;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .tag b{display:block;font-size:15px;line-height:1.25}
 .tag small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag .year{font-size:13px;font-weight:600;color:var(--accent)}
@@ -42,7 +42,8 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
 #cats legend{color:var(--muted);font-size:14px;padding:0;margin-bottom:4px}
 #cats label{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;min-height:34px}
 #cats input{width:22px;height:22px;accent-color:var(--accent)}
-#cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.7);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.7);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:auto;z-index:2}
+#cross::before{content:"";position:absolute;inset:-14px}
 #cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--accent)}
 .tag .more,.tag .hint{display:none}
 .tag.aim{border-color:var(--accent);border-width:2px}
@@ -70,7 +71,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
     <option value="it">Italiano</option>
   </select>
   <fieldset id="cats"></fieldset>
-  <small id="ver">Version 8</small>
+  <small id="ver">Version 9</small>
 </div>
 
 <div id="start">
@@ -158,7 +159,7 @@ function t(k, v) {
 
 const HFOV = 60, MAXR = 2000;
 let pos = null, heading = null, pitch = 0, tags = [], rows = [], all = [], lastFetch = null;
-let rawCount = 0, osmCount = 0, manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
+let rawCount = 0, osmCount = 0, aimTag = null, frozen = false, holdT = null, lastKey = '', manual = false, radius = 1000, mode = 'cam', geoId = null, loadToken = 0;
 
 const R = 6371000, rad = Math.PI / 180;
 function geo(a, b) {
@@ -238,7 +239,7 @@ function onOri(e) {
   if (e.beta != null) pitch += ((e.beta - 90) - pitch) * 0.2;
   if (h === null || manual) return;
   if (heading === null) heading = h;
-  else { const d = ((h - heading + 540) % 360) - 180; heading = (heading + d * 0.25 + 360) % 360; }
+  else { const d = ((h - heading + 540) % 360) - 180; if (Math.abs(d) > 0.5) heading = (heading + d * 0.3 + 360) % 360; }
 }
 $('slider').oninput = e => { heading = +e.target.value; };
 
@@ -481,8 +482,8 @@ async function enrich(list, myLang, token) {
 
 function apply() {
   const vis = all.filter(x => x.d <= radius && catOn[x.cat || 'other']);
-  build(vis.slice(0, 15));
-  buildList(vis);
+  const key = lang + '|' + radius + '|' + vis.map(x => (x.osm || x.id) + ':' + yearText(x) + ':' + Math.round(x.d / 10) + ':' + (x.text || '').length).join(';');
+  if (key !== lastKey) { lastKey = key; build(vis.slice(0, 15)); buildList(vis); }
   const r = radius >= 1000 ? (radius / 1000) + ' km' : radius + ' m';
   status(vis.length ? t('found', { n: vis.length, r }) : t('none', { r }) + (all.length ? '' : ' ' + t('raw', { a: rawCount, b: all.length, c: osmCount })));
 }
@@ -509,6 +510,7 @@ function build(list) {
     $('overlay').append(el);
     return { s, el, aim: false, w: 0, h: 0, rel: 0, on: false };
   });
+  if (aimTag) aimTag = tags.find(x => x.s === aimTag.s) || null;
 }
 
 function buildList(vis) {
@@ -527,15 +529,21 @@ function buildList(vis) {
 }
 
 function frame() {
-  if (heading !== null) {
+  if (heading !== null && !frozen) {
     if (mode === 'cam') {
-      const ov = $('overlay'), W = ov.clientWidth, H = ov.clientHeight, placed = [];
-      let aim = null, best = 7;
+      const ov = $('overlay'), W = ov.clientWidth, H = ov.clientHeight;
+      const top = 112, bottom = H - 104, placed = [{ x: W / 2, y: H / 2, w: 56, h: 56 }];
+      let cand = null, best = 6;
       for (const tg of tags) {
         tg.rel = ((tg.s.brg - heading + 540) % 360) - 180;
-        tg.on = Math.abs(tg.rel) < HFOV / 2 + 4;
-        if (tg.on && Math.abs(tg.rel) < best) { best = Math.abs(tg.rel); aim = tg; }
+        tg.on = Math.abs(tg.rel) < HFOV / 2 + 6;
+        if (tg.on && Math.abs(tg.rel) < best) { best = Math.abs(tg.rel); cand = tg; }
       }
+      // Ziel bleibt erfasst, bis ein anderer deutlich näher am Fadenkreuz ist
+      if (aimTag && tags.includes(aimTag) && aimTag.on && Math.abs(aimTag.rel) < 9) {
+        if (cand && cand !== aimTag && Math.abs(cand.rel) < Math.abs(aimTag.rel) - 2.5) aimTag = cand;
+      } else aimTag = cand;
+      const aim = aimTag;
       const order = aim ? [aim, ...tags.filter(x => x !== aim)] : tags;
       for (const tg of order) {
         tg.el.hidden = !tg.on;
@@ -543,14 +551,23 @@ function frame() {
         const isAim = tg === aim;
         if (isAim !== tg.aim) { tg.aim = isAim; tg.el.classList.toggle('aim', isAim); tg.w = 0; }
         if (!tg.w || isAim) { tg.w = tg.el.offsetWidth; tg.h = tg.el.offsetHeight; }
-        const k = isAim ? 1.06 : Math.min(1, Math.max(0.72, 1 - tg.s.d / 4000));
-        const w = tg.w * k, h = tg.h * k, x = W * (0.5 + tg.rel / HFOV);
-        const base = H * 0.36 + pitch * 2.2 * H / 100, step = h + 6;
-        let y = base;
-        for (let i = 0; i < 14; i++) {
-          y = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
-          if (!placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < (r.h + h) / 2)) break;
+        const k = isAim ? 1 : Math.min(1, Math.max(0.72, 1 - tg.s.d / 4000));
+        const w = tg.w * k, h = tg.h * k, lo = top + h / 2, hi = bottom - h / 2;
+        let x, y = null;
+        if (isAim) {
+          // das anvisierte Label rastet direkt unter dem Fadenkreuz ein
+          x = W / 2;
+          y = Math.min(Math.max(H / 2 + 32 + h / 2, lo), hi);
+        } else {
+          x = Math.min(Math.max(W * (0.5 + tg.rel / HFOV), w / 2 + 8), W - w / 2 - 8);
+          const base = Math.min(Math.max(H * 0.34 + pitch * 2.2 * H / 100, lo), hi), step = h + 6;
+          for (let i = 0; i < 14; i++) {
+            const c = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
+            if (c < lo || c > hi) continue;
+            if (!placed.some(r => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - c) < (r.h + h) / 2)) { y = c; break; }
+          }
         }
+        if (y === null) { tg.el.hidden = true; continue; }
         placed.push({ x, y, w, h });
         const st = tg.el.style;
         st.left = x + 'px'; st.top = y + 'px';
@@ -613,6 +630,14 @@ $('langSel').onchange = e => {
   applyStatic();
   if (pos) load();
 };
+document.addEventListener('touchstart', () => { frozen = true; clearTimeout(holdT); }, { passive: true });
+const unfreeze = () => { clearTimeout(holdT); holdT = setTimeout(() => { frozen = false; }, 700); };
+document.addEventListener('touchend', unfreeze, { passive: true });
+document.addEventListener('touchcancel', unfreeze, { passive: true });
+$('cross').onclick = () => { if (aimTag) openSheet(aimTag.s); };
+document.addEventListener('click', e => {
+  if (!$('settings').hidden && !e.target.closest('#settings') && !e.target.closest('#gear')) $('settings').hidden = true;
+});
 applyStatic();
 </script>
 </body>
