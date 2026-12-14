@@ -524,6 +524,7 @@ return maplibregl$1;
   var C = window.WabenCore, H = window.h3, I = window.WabenIcons;
   var KEY = 'wabenkarte.proto.v1';
   var CFG = Object.assign({}, C.DEFAULT_CFG);
+  var FOG_OP = [0.97, 0.74, 0.5];   // Deckkraft des Nebels je Stufe von "Stadt im Dunkeln"
   var DEFAULT_CENTER = [12.692, 48.237];
   var $ = function (id) { return document.getElementById(id); };
 
@@ -536,6 +537,7 @@ return maplibregl$1;
     [11, 12].forEach(function (r) { s.cells[r] = s.cells[r] || {}; });
     s.defeated = s.defeated || {};
     [11, 12].forEach(function (r) { s.defeated[r] = s.defeated[r] || {}; });
+    if (s.vis !== 0 && s.vis !== 1 && s.vis !== 2) s.vis = 1;   // Stadt im Dunkeln: 0 aus, 1 leicht, 2 deutlich
     s.wins = s.wins || 0; s.losses = s.losses || 0; s.points = s.points || 0; s.curse = s.curse || 0;
     if (!s.inv) {   // ältere Spielstände: schon aufgedeckte Objekte nachträglich gutschreiben
       s.inv = { knoblauch: 0, sarg: 0 };
@@ -623,7 +625,7 @@ return maplibregl$1;
           },
           layers: [
             { id: 'bg', type: 'background', paint: { 'background-color': '#1b0c11' } },
-            { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 0.9 } }
+            { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 1, 'raster-contrast': 0.3, 'raster-brightness-max': 1 } }
           ]
         },
         center: [startView.lng, startView.lat], zoom: startView.zoom, minZoom: 12, maxZoom: 19.5,
@@ -646,7 +648,7 @@ return maplibregl$1;
       map.addSource('fog', { type: 'geojson', data: empty });
       map.addSource('cells', { type: 'geojson', data: empty });
       map.addSource('objs', { type: 'geojson', data: empty });
-      map.addLayer({ id: 'fog', type: 'fill', source: 'fog', paint: { 'fill-color': '#040205', 'fill-opacity': 0.97 } });
+      map.addLayer({ id: 'fog', type: 'fill', source: 'fog', paint: { 'fill-color': '#040205', 'fill-opacity': FOG_OP[state.vis] } });
       map.addLayer({ id: 'cells-fill', type: 'fill', source: 'cells', paint: {
         'fill-color': '#c1121f', 'fill-opacity': ['case', ['==', ['get', 't'], 1], 0.34, 0.12] } });
       map.addLayer({ id: 'cells-line', type: 'line', source: 'cells', paint: {
@@ -1100,16 +1102,29 @@ return maplibregl$1;
       return '<label class="opt' + (state.res === res ? ' on' : '') + '"><input type="radio" name="res" value="' + res + '"' + (state.res === res ? ' checked' : '') + '>' +
         '<span><b>' + title + '</b><span class="s">' + sub + ' · ' + fmt(Object.keys(state.cells[res]).length) + ' Waben aufgedeckt</span></span></label>';
     }
+    function visOpt(v, title, sub) {
+      return '<label class="opt' + (state.vis === v ? ' on' : '') + '"><input type="radio" name="vis" value="' + v + '"' + (state.vis === v ? ' checked' : '') + '>' +
+        '<span><b>' + title + '</b><span class="s">' + sub + '</span></span></label>';
+    }
     openSheet('<button class="btn x" type="button">Schließen</button><h2 class="display">Einstellungen</h2>' +
       '<p><b>Wabengröße</b></p>' +
       opt(12, 'Fein: ca. ' + C.SIZES[12].across + ' m breit', 'Stufe 12, etwa 300 m² pro Wabe, ca. 70 Waben pro Kilometer') +
       opt(11, 'Grob: ca. ' + C.SIZES[11].across + ' m breit', 'Stufe 11, etwa 2.100 m² pro Wabe, ca. 25 Waben pro Kilometer') +
       '<p class="small">Beide Größen haben getrennte Karten. Eine feinere Wabe als 19 m ist wegen der GPS-Ungenauigkeit (3 bis 10 m) nicht sinnvoll.</p>' +
+      '<p><b>Stadt im Dunkeln</b></p>' +
+      visOpt(0, 'Aus', 'Unentdecktes ist fast schwarz') + visOpt(1, 'Leicht', 'Straßen und Gebäude schimmern schwach durch') + visOpt(2, 'Deutlich', 'Die Stadt ist gut zu erkennen') +
       '<p><b>Filter</b></p><p class="small">Nur Meldungen mit Genauigkeit besser als ' + CFG.maxAccuracy + ' m und Tempo bis ' + fmt(CFG.maxSpeed * 3.6, 0) + ' km/h zählen. Auto und Rad färben nichts.</p>' +
       '<p><b>Noch nicht dabei</b></p><p class="small">Zählen bei ausgeschaltetem Bildschirm, Kämpfe gegen echte Spieler, Prozent pro Ort, Konto und Server. Alles liegt nur in diesem Browser.</p>' +
       '<p><button class="btn" id="bReset" type="button">Alles löschen</button></p>');
     sheet.querySelectorAll('input[name=res]').forEach(function (r) {
       r.addEventListener('change', function () { setRes(parseInt(r.value, 10)); settingsSheet(); });
+    });
+    sheet.querySelectorAll('input[name=vis]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        state.vis = parseInt(r.value, 10); save();
+        if (map.getLayer('fog')) map.setPaintProperty('fog', 'fill-opacity', FOG_OP[state.vis]);
+        settingsSheet();
+      });
     });
     var rb = $('bReset'), armed = false, armT = null;
     rb.addEventListener('click', function () {
