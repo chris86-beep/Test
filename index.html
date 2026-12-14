@@ -90,9 +90,9 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <label for="langSel" id="lblLang"></label>
   <select id="langSel">
     <option value="auto"></option>
-    <option value="de">Deutsch</option>
-    <option value="en">English</option>
-    <option value="it">Italiano</option>
+    <option value="de">Deutsch 🇩🇪</option>
+    <option value="en">English 🇬🇧</option>
+    <option value="it">Italiano 🇮🇹</option>
   </select>
   <fieldset id="cats"></fieldset>
   <details id="calib">
@@ -109,7 +109,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <button type="button" id="saveDef"></button>
   <small id="saveHint"></small>
   <small id="diag"></small>
-  <small id="ver">Version 36</small>
+  <small id="ver">Version 37</small>
 </div>
 <div id="scrim"></div>
 
@@ -187,6 +187,8 @@ let DEF = null;
 try { DEF = JSON.parse(localStorage.getItem('defaults1') || 'null'); } catch (e) {}
 let pref = 'auto';
 try { pref = (DEF && DEF.lang) || localStorage.getItem('lang') || 'auto'; } catch (e) {}
+const FLAG = { de: '🇩🇪', en: '🇬🇧', it: '🇮🇹' };
+function curAutoLang() { const n = (navigator.language || 'de').slice(0, 2).toLowerCase(); return STR[n] ? n : 'de'; }
 function curLang() {
   if (STR[pref]) return pref;
   const n = (navigator.language || 'de').slice(0, 2).toLowerCase();
@@ -231,8 +233,8 @@ function applyStatic() {
   $('go').textContent = t('go');
   $('modeBtn').textContent = mode === 'cam' ? t('modeList') : t('modeCam');
   $('manualTxt').textContent = oriPerm === 'denied' ? t('compassDenied') : t('manual');
-  $('lblLang').textContent = t('language');
-  $('langSel').options[0].textContent = t('auto');
+  $('lblLang').textContent = t('language') + ' ' + FLAG[lang];
+  $('langSel').options[0].textContent = t('auto') + ' ' + FLAG[curAutoLang()];
   $('langSel').value = STR[pref] ? pref : 'auto';
   $('sApple').textContent = t('routeApple');
   $('sGoogle').textContent = t('routeGoogle');
