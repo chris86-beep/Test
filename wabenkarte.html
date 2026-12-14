@@ -33,6 +33,7 @@ html,body{margin:0;height:100%;background:#050305;color:var(--bone);font:15px/1.
 </style>
 <div class="hud pnl" id="hud">
   <div class="display title">Wabenkarte<small>PROTOTYP</small></div>
+  <button class="lvl" id="bLvl" type="button" aria-label="Fortschritt und Erfolge öffnen"><span id="lvT">LV 1</span><i><b id="lvBar"></b></i></button>
   <div class="stats">
     <div><b id="sCells">0</b><span>WABEN</span></div>
     <div><b id="sToday">0</b><span>HEUTE NEU</span></div>
@@ -137,6 +138,23 @@ html,body{margin:0;height:100%;background:#050305;color:var(--bone);font:15px/1.
 .btn.big{width:100%;font-size:22px;padding:14px;margin-top:8px}
 .stamp{font-size:56px;line-height:1;text-align:center;color:#fff;text-shadow:4px 4px 0 var(--red);margin:4px 0 8px}
 .res{text-align:center}
+.hud{}
+.lvl{position:absolute;right:8px;top:7px;min-width:64px;min-height:36px;display:flex;flex-direction:column;gap:3px;align-items:stretch;background:#120709;color:var(--bone);border:2px solid #e0a100;border-radius:3px;padding:3px 7px;cursor:pointer;font:400 14px/1 Anton,Impact,sans-serif;letter-spacing:.08em}
+.lvl i{display:block;height:5px;background:#000;box-shadow:0 0 0 1px #5a4510}
+.lvl b{display:block;height:100%;width:0;background:#e0a100}
+.toast.gold{border-color:#e0a100}
+.toast.gold b{color:#ffd45c}
+.lvbox{display:flex;flex-direction:column;gap:5px;margin:2px 0 10px}
+.lvbox .big{font-size:34px;line-height:1;color:#fff;text-shadow:3px 3px 0 var(--red)}
+.xpbar{height:14px;background:#000;box-shadow:0 0 0 2px var(--bone)}
+.xpbar i{display:block;height:100%;background:linear-gradient(#ffd45c,#e0a100)}
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
+.stat2 li{background:#120709;border:1px solid var(--deep);padding:6px 8px}
+.stat2 b{display:block;font:400 20px/1.1 Anton,Impact,sans-serif;color:#fff}
+.stat2 span{font-size:12px;color:var(--dim)}
+.ach li.lock{opacity:.62}
+.pb{display:block;height:6px;background:#000;box-shadow:0 0 0 1px var(--deep);margin-top:4px}
+.pb i{display:block;height:100%;background:#e0a100}
 .res p{margin:4px 0}
 </style>
 <style>
@@ -282,7 +300,7 @@ return maplibregl$1;
   };
 
   /* Kampfregeln */
-  var FIGHT = { knoblauch: 0.6, sarg: 1.5, curse: 0.75, near: 80, maxCurse: 2, beginnerMin: 0.8 };
+  var FIGHT = { knoblauch: 0.6, sarg: 1.5, curse: 0.75, near: 80, maxCurse: 2, beginnerMin: 0.8, minP: 0.15, maxP: 0.9, pity: 0.1 };
 
   function winChance(a, b) {  // Wurzel dämpft den Vorsprung: der Schwächere hat immer eine Chance
     a = Math.max(a, 0.0001); b = Math.max(b, 0.0001);
@@ -295,7 +313,8 @@ return maplibregl$1;
     mods = mods || {};
     var a = Math.max(1, base) * (mods.sarg ? FIGHT.sarg : 1) * (mods.curse > 0 ? FIGHT.curse : 1);
     var b = power * (mods.knoblauch ? FIGHT.knoblauch : 1);
-    var p = winChance(a, b);
+    var p = Math.min(FIGHT.maxP, Math.max(FIGHT.minP, winChance(a, b)));
+    if (mods.pity) p = Math.min(FIGHT.maxP, p + FIGHT.pity);
     if (mods.beginner) p = Math.max(p, FIGHT.beginnerMin);
     return { a: a, b: b, p: p };
   }
@@ -393,6 +412,51 @@ return maplibregl$1;
     return ((a > 0) === ccw) ? ring : ring.slice().reverse();
   }
 
+
+  /* ---------- Level, Tempo, Gegnerstärke, Erfolge ---------- */
+  var XP = { win: 25, found: 5 };
+  function computeXp(p) {   // p: {xpc, wins, found (Anzahl Objektarten)}
+    return Math.round(p.xpc + p.wins * XP.win + p.found * XP.found);
+  }
+  function xpForLevel(L) { return L <= 1 ? 0 : Math.round(60 * Math.pow(L - 1, 1.6)); }
+  function levelFor(xp) { var L = 1; while (xp >= xpForLevel(L + 1)) L++; return L; }
+  function levelBonus(L) { return 1 + Math.min(0.5, 0.03 * (L - 1)); }
+  function titleFor(L) {
+    return L >= 20 ? 'Graf der Nacht' : L >= 10 ? 'Blutfürst' : L >= 5 ? 'Schattenwandler' : 'Lehrling der Nacht';
+  }
+  var PACE_REF = 60;   // so viele Waben (Stufe 12) am Tag sind "normal"
+  function paceFrom(daily, today) {   // Mittelwert der letzten bis zu 7 aktiven Tage vor heute, sonst Referenz
+    var days = Object.keys(daily || {}).map(Number).filter(function (d) { return d < today && daily[d] > 0; }).sort(function (a, b) { return b - a; }).slice(0, 7);
+    if (days.length < 2) return PACE_REF;
+    var v = days.map(function (d) { return daily[d]; }).sort(function (a, b) { return a - b; });
+    var m = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+    return Math.max(10, m);
+  }
+  function enemyPower(base, distHomeM, pace) {   // passt sich deinem Tempo an, weiter weg von Zuhause = stärker
+    var pf = Math.min(2, Math.max(0.7, (pace || PACE_REF) / PACE_REF));
+    var df = 1 + 0.5 * Math.min(1, Math.max(0, distHomeM || 0) / 3000);
+    return Math.max(1, Math.round(base * pf * df));
+  }
+  function streakFor(daily, today) {   // Tage in Folge mit Aktivität, heute oder gestern endend
+    var d = (daily && daily[today] > 0) ? today : today - 1, n = 0;
+    while (daily && daily[d] > 0) { n++; d--; }
+    return n;
+  }
+  var ACH = [
+    { id: 'erk1', name: 'Erkunder I', text: '100 Waben aufgedeckt', goal: 100, val: function (c) { return c.xpc; } },
+    { id: 'erk2', name: 'Erkunder II', text: '1.000 Waben aufgedeckt', goal: 1000, val: function (c) { return c.xpc; } },
+    { id: 'erk3', name: 'Erkunder III', text: '10.000 Waben aufgedeckt', goal: 10000, val: function (c) { return c.xpc; } },
+    { id: 'sieg1', name: 'Erster Sieg', text: 'Einen Gegner besiegt', goal: 1, val: function (c) { return c.wins; } },
+    { id: 'sieg25', name: 'Veteran', text: '25 Kämpfe gewonnen', goal: 25, val: function (c) { return c.wins; } },
+    { id: 'fled10', name: 'Schwarmjäger', text: '10 Fledermaus-Schwärme besiegt', goal: 10, val: function (c) { return c.kills.fledermaus || 0; } },
+    { id: 'geist1', name: 'Geisterjäger', text: 'Einen Geist besiegt', goal: 1, val: function (c) { return c.kills.geist || 0; } },
+    { id: 'samm', name: 'Sammler', text: 'Alle 6 Objektarten gefunden', goal: 6, val: function (c) { return c.foundN; } },
+    { id: 'aus3', name: 'Ausdauer I', text: '3 Tage in Folge unterwegs', goal: 3, val: function (c) { return c.streak; } },
+    { id: 'aus7', name: 'Ausdauer II', text: '7 Tage in Folge unterwegs', goal: 7, val: function (c) { return c.streak; } },
+    { id: 'mutig', name: 'Mutig', text: 'Kampf gewonnen mit unter 30 % Chance', goal: 1, val: function (c) { return c.flags.brave ? 1 : 0; } },
+    { id: 'nacht', name: 'Nachtwandler', text: 'Abends oder nachts (18 bis 6 Uhr) etwas entdeckt', goal: 1, val: function (c) { return c.flags.night ? 1 : 0; } }
+  ];
+
   /* Nebel: Weltfläche mit Löchern an allen aufgedeckten Gebieten.
      merged: Ergebnis von h3.cellsToMultiPolygon(cells, true). */
   function buildFog(merged) {
@@ -413,7 +477,9 @@ return maplibregl$1;
     winChance: winChance, fightOdds: fightOdds, playerStrength: playerStrength,
     hash32: hash32, objectForCell: objectForCell, objectByKey: objectByKey,
     dayNumber: dayNumber, distM: distM, evaluateFix: evaluateFix,
-    segmentPoints: segmentPoints, ringArea: ringArea, orient: orient, buildFog: buildFog
+    segmentPoints: segmentPoints, ringArea: ringArea, orient: orient, buildFog: buildFog,
+    XP: XP, computeXp: computeXp, xpForLevel: xpForLevel, levelFor: levelFor, levelBonus: levelBonus, titleFor: titleFor,
+    PACE_REF: PACE_REF, paceFrom: paceFrom, enemyPower: enemyPower, streakFor: streakFor, ACH: ACH
   };
 });
 </script>
@@ -515,7 +581,19 @@ return maplibregl$1;
       '</svg>';
   }
 
-  root.WabenIcons = { token: token, dracula: dracula, keys: Object.keys(FIG) };
+  /* Pokal für Erfolge (gold oder grau, wenn noch gesperrt) */
+  function trophy(px, locked) {
+    var id = 'tr' + (++uid), c = locked ? '#6b5a5e' : '#e0a100';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="' + (px || 40) + '" height="' + (px || 40) + '">' +
+      '<defs>' + grad(id, c) + '</defs>' +
+      '<path d="M18 10 H46 V24 C46 34 40 40 32 40 C24 40 18 34 18 24 Z" fill="url(#' + id + ')"' + S + ' stroke-width="2.5"/>' +
+      '<path d="M18 14 H9 C9 26 13 30 20 31 M46 14 H55 C55 26 51 30 44 31" fill="none"' + S + ' stroke-width="2.5"/>' +
+      '<path d="M29 40 H35 V48 H29 Z" fill="url(#' + id + ')"' + S + ' stroke-width="2.2"/>' +
+      '<path d="M20 55 C20 49 44 49 44 55 V58 H20 Z" fill="url(#' + id + ')"' + S + ' stroke-width="2.5"/>' +
+      (locked ? '' : '<ellipse cx="25" cy="20" rx="2.2" ry="6" fill="#fff" fill-opacity=".5" transform="rotate(10 25 20)"/>') + '</svg>';
+  }
+
+  root.WabenIcons = { trophy: trophy, token: token, dracula: dracula, keys: Object.keys(FIG) };
 })(window);
 </script>
 <script>/* Wabenkarte, Prototyp: Karte, Nebel, Waben, Objekte, Gegner, Standort und Testmodus. */
@@ -550,6 +628,20 @@ return maplibregl$1;
         }
       });
     }
+    s.kills = s.kills || {}; s.found = s.found || {}; s.daily = s.daily || {}; s.flags = s.flags || {}; s.ach = s.ach || {};
+    s.home = s.home || null; s.lossStreak = s.lossStreak || 0; s.level = s.level || 1;
+    if (s.xpc === undefined) {   // ältere Spielstände: Fortschritt aus den Waben nachrechnen
+      var today = C.dayNumber(Date.now()); s.xpc = 0;
+      [11, 12].forEach(function (r) {
+        var w = C.SIZES[r].weight;
+        for (var id in s.cells[r]) {
+          s.xpc += w;
+          if (s.cells[r][id] === today) s.daily[today] = (s.daily[today] || 0) + w;
+          var o = C.objectForCell(id); if (o) s.found[o.key] = 1;
+        }
+        for (var d in s.defeated[r]) { var e = C.objectForCell(d); if (e) s.kills[e.key] = (s.kills[e.key] || 0) + 1; }
+      });
+    }
     return s;
   }
   var saveT = null;
@@ -581,6 +673,7 @@ return maplibregl$1;
     $('sToday').textContent = fmt(stats.today);
     $('sHa').textContent = fmt(stats.n * C.SIZES[state.res].area / 10000, 1);
     $('sPts').textContent = fmt(state.points);
+    progress();
   }
   var statusEl = $('status');
   function status(text, warn) { statusEl.textContent = text; statusEl.className = 'status' + (warn ? ' warn' : ''); }
@@ -784,11 +877,46 @@ return maplibregl$1;
 
   /* ---------- Waben aufdecken und Objekte entdecken ---------- */
   var toastT = null;
-  function toast(title, text, icon) {   // ruhiger Fund-Hinweis (Objekte)
+  function toast(title, text, icon, cls) {   // ruhiger Fund-Hinweis (Objekte); cls "gold" für Erfolge
     $('tIcon').innerHTML = icon || '';
     $('tT').textContent = title; $('tS').textContent = text;
-    var t = $('toast'); t.classList.add('show');
+    var t = $('toast'); t.classList.toggle('gold', cls === 'gold'); t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 3600);
+  }
+  var noteQ = [], noteBusy = false;
+  function notify(title, text, icon) {   // Erfolge und Level-Ups nacheinander zeigen
+    noteQ.push([title, text, icon]);
+    if (!noteBusy) nextNote();
+  }
+  function nextNote() {
+    var n = noteQ.shift();
+    if (!n) { noteBusy = false; return; }
+    noteBusy = true; toast(n[0], n[1], n[2], 'gold');
+    setTimeout(nextNote, 3900);
+  }
+
+  /* ---------- Level, Erfolge, Gegnerstärke ---------- */
+  function progCtx() {
+    return { xpc: state.xpc, wins: state.wins, kills: state.kills, flags: state.flags,
+      foundN: Object.keys(state.found).length, streak: C.streakFor(state.daily, C.dayNumber(Date.now())) };
+  }
+  function xpNow() { return C.computeXp({ xpc: state.xpc, wins: state.wins, found: Object.keys(state.found).length }); }
+  function progress() {
+    var xp = xpNow(), lv = C.levelFor(xp);
+    if (lv > state.level) { state.level = lv; notify('Level ' + lv, C.titleFor(lv) + ' · Kampfstärke +' + Math.round((C.levelBonus(lv) - 1) * 100) + ' %', I.trophy(36)); }
+    var ctx = progCtx();
+    C.ACH.forEach(function (a) {
+      if (!state.ach[a.id] && a.val(ctx) >= a.goal) { state.ach[a.id] = C.dayNumber(Date.now()); notify('Erfolg: ' + a.name, a.text, I.trophy(36)); save(); }
+    });
+    var lo = C.xpForLevel(state.level), hi = C.xpForLevel(state.level + 1);
+    $('lvT').textContent = 'LV ' + state.level;
+    $('lvBar').style.width = Math.max(0, Math.min(100, (xp - lo) / (hi - lo) * 100)) + '%';
+  }
+  function myBase() { return C.playerStrength(stats.today, state.res) * C.levelBonus(state.level); }
+  function ePow(o, id) {
+    var dist = 0;
+    if (state.home) { var ll = H.cellToLatLng(id); dist = C.distM(state.home, { lat: ll[0], lng: ll[1] }); }
+    return C.enemyPower(o.power, dist, C.paceFrom(state.daily, curDay));
   }
   function note(text) { status(text, true); }
   function pingAt(id, color) {
@@ -799,6 +927,8 @@ return maplibregl$1;
     setTimeout(function () { m.remove(); }, 1700);
   }
   function discover(o, id) {
+    state.found[o.key] = 1;
+    var hr = new Date().getHours(); if (hr >= 18 || hr < 6) state.flags.night = 1;
     var icon = I.token(o.key, o.color, 36);
     if (o.kind === 'gegner') {
       enemies.push(id);
@@ -820,6 +950,7 @@ return maplibregl$1;
     if (cells[id] !== undefined) return;
     if (C.dayNumber(Date.now()) !== curDay) recompute();
     cells[id] = curDay; stats.n++; stats.today++;
+    var w = C.SIZES[res].weight; state.xpc += w; state.daily[curDay] = (state.daily[curDay] || 0) + w;
     var o = C.objectForCell(id);
     if (o) { stats.obj[o.key] = (stats.obj[o.key] || 0) + 1; discover(o, id); }
     hud(); render(); updateEnemyBtn(); save();
@@ -844,6 +975,7 @@ return maplibregl$1;
       return;
     }
     accepted++;
+    if (!state.home && !testMode) { state.home = { lat: fix.lat, lng: fix.lng }; save(); }
     var prev = continuous && ev.path ? lastAccepted : null;
     var pts = prev ? C.segmentPoints(prev, fix, CFG.pathStep) : [];
     pts.push(fix);
@@ -939,7 +1071,7 @@ return maplibregl$1;
     list.sort(function (a, b) { return (a.d === null ? 1e9 : a.d) - (b.d === null ? 1e9 : b.d); });
     var rows = list.slice(0, 20).map(function (e) {
       var near = e.d !== null && e.d <= C.FIGHT.near;
-      return '<li>' + I.token(e.o.key, e.o.color, 40) + '<div><b>' + e.o.name + '</b><br><span class="small">Stärke ' + e.o.power +
+      return '<li>' + I.token(e.o.key, e.o.color, 40) + '<div><b>' + e.o.name + '</b><br><span class="small">Stärke ' + ePow(e.o, e.id) +
         (e.d === null ? '' : ' · ' + fmt(e.d, 0) + ' m entfernt') + '</span></div>' +
         '<span class="acts"><button class="btn sm' + (near ? ' on' : '') + '" type="button" data-act="fight" data-id="' + e.id + '"' + (near ? '' : ' disabled') + '>Kämpfen</button>' +
         '<button class="btn sm" type="button" data-act="show" data-id="' + e.id + '">Zeigen</button></span></li>';
@@ -959,7 +1091,7 @@ return maplibregl$1;
     if ($('arena').classList.contains('show') || back.classList.contains('show')) return;   // mitten im Kampf: nur der Knopf blinkt
     alarmId = id;
     alarmEl.innerHTML = I.token(o.key, o.color, 76) +
-      '<div><b class="display" id="alT">Gegner!</b><span class="sub">' + o.name + ' · Stärke ' + o.power + '</span>' +
+      '<div><b class="display" id="alT">Gegner!</b><span class="sub">' + o.name + ' · Stärke ' + ePow(o, id) + '</span>' +
       (isBeginner() ? '<span class="tip">Je mehr Waben du heute aufgedeckt hast, desto stärker bist du.</span>' : '') +
       '<div class="row"><button class="btn go" type="button" data-act="alarm-go">Kämpfen</button><button class="btn" type="button" data-act="alarm-later">Später</button></div></div>';
     alarmEl.classList.add('show');
@@ -992,9 +1124,9 @@ return maplibregl$1;
     return pts.join(' ');
   })();
   function oddsFor(o) {
-    return C.fightOdds(C.playerStrength(stats.today, state.res), o.power, {
+    return C.fightOdds(myBase(), ePow(o, arenaId), {
       knoblauch: mods.knoblauch && state.inv.knoblauch > 0, sarg: mods.sarg && state.inv.sarg > 0,
-      curse: state.curse, beginner: isBeginner() });
+      curse: state.curse, pity: state.lossStreak >= 2, beginner: isBeginner() });
   }
   function chip(id, key, color, name, effect, count, on) {
     return '<button class="chip" id="' + id + '" type="button" aria-pressed="' + (on ? 'true' : 'false') + '"' + (count > 0 ? '' : ' disabled') + '>' +
@@ -1042,7 +1174,7 @@ return maplibregl$1;
     $('pA').textContent = pa + ' %'; $('pB').textContent = (100 - pa) + ' %';
     $('aNote').textContent = isBeginner()
       ? 'Anfängerbonus: Im ersten Kampf liegt deine Siegchance bei mindestens 80 %. Jede Wabe, die du heute aufdeckst, macht dich stärker.'
-      : (state.curse > 0 ? 'Falle aktiv: Du bist in diesem Kampf 25 % schwächer.' : 'Deine Stärke sind die Waben, die du heute aufgedeckt hast. Wer stärker ist, gewinnt öfter, aber nie sicher.');
+      : (state.curse > 0 ? 'Falle aktiv: Du bist in diesem Kampf 25 % schwächer.' : (state.lossStreak >= 2 ? 'Trost-Bonus: Nach zwei Niederlagen bekommst du 10 Punkte Siegchance dazu.' : 'Deine Stärke sind die Waben, die du heute aufgedeckt hast' + (state.level > 1 ? ', plus ' + Math.round((C.levelBonus(state.level) - 1) * 100) + ' % Level-Bonus' : '') + '. Wer stärker ist, gewinnt öfter, aber nie sicher.'));
   }
   function arenaClose() {
     if (arenaBusy) return;
@@ -1053,19 +1185,21 @@ return maplibregl$1;
   function resolveFight(id, rnd) {
     var res = state.res, o = C.objectForCell(id);
     var useKn = mods.knoblauch && state.inv.knoblauch > 0, useSa = mods.sarg && state.inv.sarg > 0;
-    var od = C.fightOdds(C.playerStrength(stats.today, res), o.power, { knoblauch: useKn, sarg: useSa, curse: state.curse, beginner: isBeginner() });
+    var od = C.fightOdds(myBase(), ePow(o, id), { knoblauch: useKn, sarg: useSa, curse: state.curse, pity: state.lossStreak >= 2, beginner: isBeginner() });
     var win = (rnd === undefined ? Math.random() : rnd) < od.p, lines = [];
     if (useKn) state.inv.knoblauch--;
     if (useSa) state.inv.sarg--;
     if (state.curse > 0) state.curse--;
     if (win) {
-      state.wins++; state.points += o.points; state.defeated[res][id] = true;
+      state.wins++; state.lossStreak = 0; state.points += o.points; state.defeated[res][id] = true;
+      state.kills[o.key] = (state.kills[o.key] || 0) + 1;
+      if (od.p < 0.3) state.flags.brave = 1;
       enemies = enemies.filter(function (e) { return e !== id; });
       lines.push('+' + o.points + ' Punkte');
       if (o.key === 'geist') { state.inv.sarg++; lines.push('Beute: 1 Sarg'); }
       else if (Math.random() < 0.4) { state.inv.knoblauch++; lines.push('Beute: 1 Knoblauch'); }
     } else {
-      state.losses++; state.curse = Math.min(C.FIGHT.maxCurse, state.curse + 1);
+      state.losses++; state.lossStreak++; state.curse = Math.min(C.FIGHT.maxCurse, state.curse + 1);
       lines.push('Du bist geschwächt: Dein nächster Kampf ist 25 % schwächer.');
     }
     save(); hud(); render(); updateEnemyBtn();
@@ -1191,8 +1325,36 @@ return maplibregl$1;
       clearTimeout(armT);
       state.cells = { 11: {}, 12: {} }; state.defeated = { 11: {}, 12: {} };
       state.inv = { knoblauch: 0, sarg: 0 }; state.points = 0; state.wins = 0; state.losses = 0; state.curse = 0;
+      state.xpc = 0; state.kills = {}; state.found = {}; state.daily = {}; state.flags = {}; state.ach = {}; state.lossStreak = 0; state.level = 1; state.home = null;
       recompute(); hud(); render(true); save(); resetTrack(); updateEnemyBtn(); closeSheet();
       status('Alles gelöscht. Die Karte ist wieder schwarz.');
+    });
+  }
+  function progressSheet() {
+    var xp = xpNow(), lv = state.level, lo = C.xpForLevel(lv), hi = C.xpForLevel(lv + 1);
+    var ctx = progCtx(), done = C.ACH.filter(function (a) { return state.ach[a.id]; }).length;
+    var ha = (Object.keys(state.cells[12]).length * C.SIZES[12].area + Object.keys(state.cells[11]).length * C.SIZES[11].area) / 10000;
+    var pace = C.paceFrom(state.daily, curDay);
+    var rows = C.ACH.map(function (a) {
+      var got = !!state.ach[a.id], cur = Math.min(a.goal, Math.floor(a.val(ctx)));
+      return '<li class="' + (got ? '' : 'lock') + '">' + I.trophy(40, !got) + '<div><b>' + a.name + '</b><br><span class="small">' + a.text + '</span>' +
+        (got ? '' : '<span class="pb"><i style="width:' + Math.round(cur / a.goal * 100) + '%"></i></span><span class="small">' + fmt(cur) + ' von ' + fmt(a.goal) + '</span>') + '</div></li>';
+    }).join('');
+    openSheet('<button class="btn x" type="button">Schließen</button><h2 class="display">Fortschritt</h2>' +
+      '<div class="lvbox"><span class="display big">Level ' + lv + '</span><span>' + C.titleFor(lv) + '</span>' +
+      '<div class="xpbar" role="img" aria-label="Erfahrung"><i style="width:' + Math.round((xp - lo) / (hi - lo) * 100) + '%"></i></div>' +
+      '<span class="small">' + fmt(xp) + ' von ' + fmt(hi) + ' Erfahrung bis Level ' + (lv + 1) + ' · Kampfstärke +' + Math.round((C.levelBonus(lv) - 1) * 100) + ' %</span></div>' +
+      '<ul class="stat2"><li><b>' + ctx.streak + '</b><span>Tage in Folge</span></li><li><b>' + state.wins + ' / ' + state.losses + '</b><span>Siege / Niederlagen</span></li>' +
+      '<li><b>' + fmt(ha, 1) + '</b><span>Hektar gesamt</span></li><li><b>' + fmt(pace) + '</b><span>Waben pro Tag (Schnitt)</span></li></ul>' +
+      '<p class="small">Erfahrung gibt es für neue Waben, Siege und neue Objektarten. Gegner richten sich nach deinem Tempo und werden bis zu 50 % stärker, je weiter du von Zuhause bist. Das Level gibt nur einen kleinen Bonus.</p>' +
+      '<p><b>Erfolge ' + done + ' von ' + C.ACH.length + '</b></p><ul class="olist ach">' + rows + '</ul>' +
+      '<p class="small">Belohnungen: Skins für Dracula sind geplant, noch nicht eingebaut.</p>' +
+      '<p><b>Zuhause</b></p><p class="small">' + (state.home ? 'Gespeichert (wird nur auf diesem Handy gehalten).' : 'Noch nicht gesetzt. Es wird bei der ersten GPS-Position automatisch gesetzt.') + '</p>' +
+      '<p><button class="btn" id="bHome" type="button">Hier ist mein Zuhause</button></p>');
+    $('bHome').addEventListener('click', function () {
+      var p = playerPos();
+      if (!p) return note('Keine Position bekannt. Starte zuerst GPS.');
+      state.home = { lat: p.lat, lng: p.lng }; save(); progressSheet(); note('Zuhause gesetzt.');
     });
   }
   function setRes(r) {
@@ -1222,12 +1384,13 @@ return maplibregl$1;
   $('bObj').addEventListener('click', objectsSheet);
   $('bEnemy').addEventListener('click', enemiesSheet);
   $('bSet').addEventListener('click', settingsSheet);
+  $('bLvl').addEventListener('click', progressSheet);
 
   recompute(); hud(); syncUi(); updateEnemyBtn(); initMap();
 
   /* Für Tests und Fehlersuche */
   window.__waben = { state: function () { return state; }, stats: function () { return stats; }, enemies: function () { return enemies; },
-    ingest: ingest, setTest: setTest, setRes: setRes, arena: arenaShow, go: arenaGo, setMods: function (m) { mods = m; },
+    ingest: ingest, setTest: setTest, setRes: setRes, arena: arenaShow, go: arenaGo, progress: progress, progressSheet: progressSheet, setHome: function (la, ln) { state.home = { lat: la, lng: ln }; }, setMods: function (m) { mods = m; },
     setSim: function (lat, lng) { sim.pos = { lat: lat, lng: lng }; updateEnemyBtn(); },
     map: function () { return map; }, ready: function () { return mapReady; } };
 })();
