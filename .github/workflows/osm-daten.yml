@@ -191,4 +191,11 @@ jobs:
         with:
           path: _site
       - id: deploy
+        continue-on-error: true   # GitHub findet das gerade hochgeladene Paket manchmal nicht sofort
+        uses: actions/deploy-pages@v4
+      - name: Kurz warten und erneut veröffentlichen
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
