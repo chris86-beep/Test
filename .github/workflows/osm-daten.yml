@@ -15,10 +15,9 @@ on:
         type: boolean
         default: true
 
+# Grundsätzlich nur lesen; jeder Job bekommt nur die Rechte, die er braucht
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
@@ -28,15 +27,23 @@ jobs:
   daten:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.daten)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write         # nur zum Speichern der Daten als Release
     timeout-minutes: 300   # der Download von Geofabrik dauerte beim ersten Lauf ca. 100 Minuten
     steps:
       - name: Werkzeug installieren
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
 
-      - name: DACH-Daten von Geofabrik laden (ca. 6 GB)
+      - name: DACH-Daten von Geofabrik laden (ca. 6 GB) und Prüfsumme kontrollieren
         run: |
-          curl -fL --retry 3 --retry-delay 30 -o dach.osm.pbf https://download.geofabrik.de/europe/dach/dach-latest.osm.pbf \
-          || curl -fL --retry 3 --retry-delay 30 -o dach.osm.pbf https://download.geofabrik.de/europe/dach-latest.osm.pbf
+          ok=0
+          for url in https://download.geofabrik.de/europe/dach/dach-latest.osm.pbf https://download.geofabrik.de/europe/dach-latest.osm.pbf; do
+            curl -fsSL --retry 3 -o dach.md5 "$url.md5" || continue
+            curl -fL --retry 3 --retry-delay 30 -o dach.osm.pbf "$url" || continue
+            # Prüfsumme von Geofabrik: erkennt beschädigte oder unvollständige Downloads
+            echo "$(cut -d' ' -f1 dach.md5)  dach.osm.pbf" | md5sum -c - && ok=1 && break
+          done
+          test "$ok" = 1
           ls -lh dach.osm.pbf
 
       - name: Sehenswürdigkeiten, Cafés und Läden herausfiltern
@@ -156,6 +163,10 @@ jobs:
     needs: daten
     if: ${{ !cancelled() && needs.daten.result != 'failure' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read          # Release lesen
+      pages: write            # Seite veröffentlichen
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

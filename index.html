@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org; media-src 'self' blob: mediastream:; connect-src 'self' https://*.wikipedia.org https://www.wikidata.org https://overpass-api.de https://overpass.private.coffee https://overpass.kumi.systems https://overpass.openstreetmap.fr https://maps.mail.ru; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sehenswürdigkeiten-Kamera</title>
 <style>
@@ -109,7 +111,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:
   <button type="button" id="saveDef"></button>
   <small id="saveHint"></small>
   <small id="diag"></small>
-  <small id="ver">Version 37</small>
+  <small id="ver">Version 38</small>
 </div>
 <div id="scrim"></div>
 
@@ -187,6 +189,8 @@ let DEF = null;
 try { DEF = JSON.parse(localStorage.getItem('defaults1') || 'null'); } catch (e) {}
 let pref = 'auto';
 try { pref = (DEF && DEF.lang) || localStorage.getItem('lang') || 'auto'; } catch (e) {}
+// Standort für Anfragen an fremde Server auf 3 Nachkommastellen (ca. 100 m) runden; Entfernungen rechnet die App genau selbst
+const coarse = x => Math.round(x * 1000) / 1000;
 const FLAG = { de: '🇩🇪', en: '🇬🇧', it: '🇮🇹' };
 function curAutoLang() { const n = (navigator.language || 'de').slice(0, 2).toLowerCase(); return STR[n] ? n : 'de'; }
 function curLang() {
@@ -656,7 +660,7 @@ async function fetchPlaces(myLang, shops, tok) {
     ovpInfo[shops ? 'Läden' : 'Orte'] = res.length + ' (Daten ' + m.date + ')';
     return res;
   }
-  const a = '(around:' + (shops ? 1000 : MAXR) + ',' + pos.lat + ',' + pos.lon + ')';
+  const a = '(around:' + (shops ? 1000 : MAXR) + ',' + coarse(pos.lat) + ',' + coarse(pos.lon) + ')';
   const q = shops
     ? '[out:json][timeout:25];(nwr["amenity"~"^(cafe|restaurant|bar|pub|biergarten|ice_cream|fast_food)$"]["name"]' + a + ';nwr["shop"]["name"]' + a + ';);out tags center 200;'
     : '[out:json][timeout:25];('
@@ -747,7 +751,7 @@ function mergePlaces(list, items) {
 
 async function loadWiki(myLang) {
   const u = 'https://de.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch'
-    + '&ggscoord=' + pos.lat + '%7C' + pos.lon + '&ggsradius=' + MAXR + '&ggslimit=20'
+    + '&ggscoord=' + coarse(pos.lat) + '%7C' + coarse(pos.lon) + '&ggsradius=' + MAXR + '&ggslimit=20'
     + '&prop=coordinates%7Cpageprops%7Cextracts%7Cpageimages&ppprop=wikibase_item&piprop=thumbnail%7Cname&pithumbsize=640&pilimit=max'
     + '&exintro=1&explaintext=1&exchars=800&exlimit=max&colimit=max';
   let pages = [];
@@ -787,7 +791,7 @@ async function loadWiki(myLang) {
       desc, year, yearKind: kind, yearSrc: year != null ? 'wd' : null, yearApprox: false,
       text: p.extract || '', textDe: p.extract || '', textLang: 'de',
       localTitle: myLang !== 'de' && sl ? sl.title : null,
-      id: p.pageid, img: p.thumbnail ? p.thumbnail.source : null, imgName: p.pageimage || null, qid, osm: null,
+      id: p.pageid, img: p.thumbnail ? safeUrl(p.thumbnail.source) : null, imgName: p.pageimage || null, qid, osm: null,
       cat, catSrc: 'text', lengthKm: cat === 'water' ? claimLength(q.claims || {}) : null, mouthQ: cat === 'water' ? claimQid(q.claims || {}, 'P403') : null, mouth: null,
       lat: p.coordinates[0].lat, lon: p.coordinates[0].lon, d: g.d, brg: g.brg
     });
@@ -1067,6 +1071,8 @@ function build(list) {
 }
 
 const thumbUrl = (u, w) => u.replace(/\/\d+px-/, '/' + w + 'px-');
+// Adressen aus fremden Daten nur verwenden, wenn sie https sind (kein javascript: o. Ä.)
+const safeUrl = u => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u)) ? u : null;
 
 function buildList(vis) {
   $('list').replaceChildren();
@@ -1157,7 +1163,7 @@ function openSheet(s) {
     im.onerror = () => { im.hidden = true; $('sImgCap').hidden = true; };
     im.src = s.img; im.alt = s.title; im.hidden = false;
     $('sImgSrc').textContent = t('photo');
-    $('sImgSrc').href = s.imgName ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(s.imgName) : s.img;
+    $('sImgSrc').href = s.imgName ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(s.imgName) : (safeUrl(s.img) || '#');
     $('sImgCap').hidden = false;
   } else { im.hidden = true; im.removeAttribute('src'); $('sImgCap').hidden = true; }
   fillHours(s);
@@ -1173,9 +1179,9 @@ function openSheet(s) {
       : 'https://de.wikipedia.org/?curid=' + s.id;
   }
   $('sOsm').hidden = !s.osm;
-  if (s.osm) $('sOsm').href = 'https://www.openstreetmap.org/' + s.osm;
-  $('sApple').href = 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w';
-  $('sGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lon + '&travelmode=walking';
+  if (s.osm) $('sOsm').href = /^(node|way|relation)\/\d+$/.test(s.osm) ? 'https://www.openstreetmap.org/' + s.osm : 'https://www.openstreetmap.org/';
+  $('sApple').href = 'https://maps.apple.com/?daddr=' + (+s.lat) + ',' + (+s.lon) + '&dirflg=w';
+  $('sGoogle').href = 'https://www.google.com/maps/dir/?api=1&destination=' + (+s.lat) + ',' + (+s.lon) + '&travelmode=walking';
   $('sheet').hidden = false;
 }
 
@@ -1212,6 +1218,7 @@ document.addEventListener('touchcancel', unfreeze, { passive: true });
 document.addEventListener('click', e => {
   if (!$('settings').hidden && !e.target.closest('#settings') && !e.target.closest('#gear')) $('settings').hidden = true;
 });
+if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (e) { document.body.textContent = 'Bitte direkt öffnen: ' + location.href; } }
 applyStatic();
 setInterval(() => { if (all.length) { apply(); for (const r of rows) r.mEl.textContent = [infoLine(r.s), t('away', { n: Math.round(r.s.d) })].filter(Boolean).join(', '); } }, 60000);
 </script>
